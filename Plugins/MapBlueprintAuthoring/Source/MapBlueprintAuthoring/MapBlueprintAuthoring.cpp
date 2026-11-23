@@ -1,0 +1,90 @@
+#include "MapBlueprintAuthoringCommandlet.h"
+#include "Modules/ModuleManager.h"
+#include "Engine/World.h"
+#include "Engine/Level.h"
+#include "Engine/Polys.h"
+#include "Model.h"
+#include "Engine/Brush.h"
+#include "FileHelpers.h"
+#include "Misc/FileHelper.h"
+#include "Misc/Paths.h"
+#include "Serialization/JsonSerializer.h"
+#include "Dom/JsonObject.h"
+
+IMPLEMENT_MODULE(FDefaultModuleImpl, MapBlueprintAuthoring)
+
+UMapBlueprintAuthoringCommandlet::UMapBlueprintAuthoringCommandlet()
+{
+    IsClient = false;
+    IsServer = false;
+    IsEditor = true;
+    LogToConsole = true;
+}
+
+static TSharedPtr<FJsonValue> JsonVector(const FVector& V)
+{
+    return MakeShared<FJsonValueArray>(TArray<TSharedPtr<FJsonValue>>{
+        MakeShared<FJsonValueNumber>(V.X), MakeShared<FJsonValueNumber>(V.Y), MakeShared<FJsonValueNumber>(V.Z)});
+}
+
+static int32 ExportGeometry()
+{
+    UWorld* World = UEditorLoadingAndSavingUtils::LoadMap(TEXT("/Game/LVL_LevelBuild"));
+    if (!World) return 1;
+    TArray<TSharedPtr<FJsonValue>> Brushes;
+    for (AActor* Actor : World->PersistentLevel->Actors)
+    {
+        ABrush* Brush = Cast<ABrush>(Actor);
+        if (!Brush || Brush->IsVolumeBrush() || !Brush->Brush || !Brush->Brush->Polys) continue;
+        TSharedPtr<FJsonObject> Obj = MakeShared<FJsonObject>();
+        Obj->SetStringField(TEXT("name"), Brush->GetActorLabel());
+        Obj->SetNumberField(TEXT("type"), int32(Brush->BrushType));
+        TArray<TSharedPtr<FJsonValue>> Polygons;
+        for (const FPoly& Poly : Brush->Brush->Polys->Element)
+        {
+            TArray<TSharedPtr<FJsonValue>> Vertices;
+            for (const FVector3f& Vertex : Poly.Vertices)
+                Vertices.Add(JsonVector(Brush->GetActorTransform().TransformPosition(FVector(Vertex))));
+            Polygons.Add(MakeShared<FJsonValueArray>(Vertices));
+        }
+        Obj->SetArrayField(TEXT("polygons"), Polygons);
+        Brushes.Add(MakeShared<FJsonValueObject>(Obj));
+    }
+    FString Json;
+    auto Writer = TJsonWriterFactory<>::Create(&Json);
+    FJsonSerializer::Serialize(Brushes, Writer);
+    const FString Path = FPaths::ProjectSavedDir() / TEXT("MapAuthoring/brush_geometry.json");
+    if (!FFileHelper::SaveStringToFile(Json, *Path)) return 2;
+    UE_LOG(LogTemp, Display, TEXT("MAP_EXPORT %d brushes -> %s"), Brushes.Num(), *Path);
+    return 0;
+}
+
+int32 UMapBlueprintAuthoringCommandlet::Main(const FString& Params)
+{
+    if (Params.Contains(TEXT("Menus")))
+    {
+        extern int32 GenerateGameMenus();
+        return GenerateGameMenus();
+    }
+    if (Params.Contains(TEXT("FixProjection")))
+    {
+        extern int32 FixMapProjection();
+        return FixMapProjection();
+    }
+    if (Params.Contains(TEXT("Explore")))
+    {
+        extern int32 GenerateExploredMap();
+        return GenerateExploredMap();
+    }
+    if (Params.Contains(TEXT("InspectDoors")))
+    {
+        extern int32 InspectMapDoors();
+        return InspectMapDoors();
+    }
+    if (Params.Contains(TEXT("Generate")))
+    {
+        extern int32 GenerateMapBlueprints();
+        return GenerateMapBlueprints();
+    }
+    return ExportGeometry();
+}

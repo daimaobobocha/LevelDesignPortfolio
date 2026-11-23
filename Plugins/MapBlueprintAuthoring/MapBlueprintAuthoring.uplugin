@@ -1,0 +1,11 @@
+{
+  "FileVersion": 3,
+  "Version": 1,
+  "VersionName": "1.0",
+  "FriendlyName": "Map Blueprint Authoring (editor only)",
+  "Description": "Offline authoring and validation of pure Blueprint map assets. Not required at runtime.",
+  "Category": "Editor",
+  "EnabledByDefault": false,
+  "CanContainContent": false,
+  "Modules": [{"Name": "MapBlueprintAuthoring", "Type": "Editor", "LoadingPhase": "Default"}]
+}
