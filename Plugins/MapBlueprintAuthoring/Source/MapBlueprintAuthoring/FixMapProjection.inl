@@ -97,11 +97,32 @@ static int32 FixProjection()
         auto* Tile=Texture(*FString::Printf(TEXT("T_MapRoom%d"),Id),RoomDir/FString::Printf(TEXT("Room%d.png"),Id));
         Image->SetBrushFromTexture(Tile);
     }
+    // Preserve the existing room and input graphs. No fill behind unexplored rooms.
+    Widget(TEXT("Backdrop"))->SetRenderOpacity(0.f);
+    // The gameplay HUD remains visible through the transparent canvas.
+    Widget(TEXT("Eyebrow"))->SetRenderOpacity(0.f);
+    Widget(TEXT("RoomPanel_109"))->SetRenderOpacity(0.f);
+    BP->WidgetTree->ForEachWidget([](UWidget* Child)
+    {
+        if (auto* Label = Cast<UTextBlock>(Child))
+        {
+            if (Label->GetName().StartsWith(TEXT("RoomName_")))
+                Label->SetRenderOpacity(0.f);
+            else
+            {
+                auto Font = Label->GetFont();
+                Font.OutlineSettings.OutlineSize = 2;
+                Label->SetFont(Font);
+            }
+        }
+    });
     SideIndex=0;
     for(const auto& Entry:Layout->GetArrayField(TEXT("doors")))
         for(const auto& Side:Entry->AsObject()->GetArrayField(TEXT("sides")))
         {
             auto* Slot=CastChecked<UCanvasPanelSlot>(Widget(FString::Printf(TEXT("DoorMarker_%02d"),SideIndex++))->Slot);
+            if (Entry->AsObject()->GetStringField(TEXT("name"))==TEXT("BP_Door1_C_1"))
+                Widget(FString::Printf(TEXT("DoorMarker_%02d"),SideIndex-1))->SetRenderOpacity(0.f);
             Slot->SetPosition(Vec(Side->AsObject()->GetArrayField(TEXT("offset"))));
             Slot->SetSize(Vec(Side->AsObject()->GetArrayField(TEXT("size"))));
         }

@@ -57,18 +57,18 @@ static void SafeWidgetLayout(UWidgetBlueprint* BP)
     auto* Canvas=Tree->ConstructWidget<UCanvasPanel>(UCanvasPanel::StaticClass(),TEXT("Layout"));Frame->AddChild(Canvas);
     auto* Panel=Tree->ConstructWidget<UBorder>(UBorder::StaticClass(),TEXT("Panel"));Panel->SetBrushColor(FLinearColor(.025,.037,.043,1));Place(Canvas,Panel,400,85,480,740);
     auto Label=[&](const TCHAR* Name,const TCHAR* Caption,int Size,float Y,float H,FLinearColor Color){auto* T=Text(Tree,Name,Caption,Size,Color);T->SetJustification(ETextJustify::Center);T->bIsVariable=true;Place(Canvas,T,440,Y,400,H);};
-    Label(TEXT("Eyebrow"),TEXT("LOCKED / PERSONAL SAFE"),15,115,30,FLinearColor(.27,.7,.62,1));Label(TEXT("Title"),TEXT("密码箱"),38,155,65,FLinearColor(.9,.94,.94,1));
+    Label(TEXT("Eyebrow"),TEXT("LOCKED / PERSONAL SAFE"),15,115,30,FLinearColor(.27,.7,.62,1));Label(TEXT("Title"),TEXT("Enter Code"),38,155,65,FLinearColor(.9,.94,.94,1));
     auto* Screen=Tree->ConstructWidget<UBorder>(UBorder::StaticClass(),TEXT("DisplayFrame"));Screen->SetBrushColor(FLinearColor(.008,.015,.018,1));Place(Canvas,Screen,460,235,360,70);
-    Label(TEXT("CodeDisplay"),TEXT("— — — —"),42,242,60,FLinearColor(.6,.93,.82,1));Label(TEXT("StatusText"),TEXT("输入四位密码"),18,322,35,FLinearColor(.88,.6,.42,1));
+    Label(TEXT("CodeDisplay"),TEXT("— — — —"),42,242,60,FLinearColor(.6,.93,.82,1));Label(TEXT("StatusText"),TEXT("Enter the 4-digit code"),18,322,35,FLinearColor(.88,.6,.42,1));
     for(int I=0;I<12;++I)
     {
         int Digit=(I+1)%10;FString Name=I<9?FString::Printf(TEXT("Digit%d"),I+1):(I==9?TEXT("ClearButton"):(I==10?TEXT("Digit0"):TEXT("BackButton")));
-        FString Caption=I<9?FString::FromInt(Digit):(I==9?TEXT("清空"):(I==10?TEXT("0"):TEXT("删除")));
+        FString Caption=I<9?FString::FromInt(Digit):(I==9?TEXT("Clear"):(I==10?TEXT("0"):TEXT("Delete")));
         auto* Btn=Button(Tree,*Name,*Caption);Btn->SetBackgroundColor(FLinearColor(.085,.13,.15,1));CastChecked<UTextBlock>(Btn->GetChildAt(0))->SetFont(FSlateFontInfo(LoadObject<UObject>(nullptr,TEXT("/Engine/EngineFonts/Roboto.Roboto")),I<9||I==10?28:18,TEXT("Regular")));Place(Canvas,Btn,460+(I%3)*120,375+(I/3)*78,108,65);
     }
-    auto* Submit=Button(Tree,TEXT("SubmitButton"),TEXT("解锁"));Submit->SetBackgroundColor(FLinearColor(.08,.37,.29,1));Place(Canvas,Submit,460,708,228,60);
-    auto* Cancel=Button(Tree,TEXT("CancelButton"),TEXT("返回"));Place(Canvas,Cancel,700,708,120,60);
-    Label(TEXT("Hint"),TEXT("0–9 输入  ·  Enter 确认  ·  Esc 返回"),14,784,26,FLinearColor(.46,.57,.6,1));
+    auto* Submit=Button(Tree,TEXT("SubmitButton"),TEXT("Unlock"));Submit->SetBackgroundColor(FLinearColor(.08,.37,.29,1));Place(Canvas,Submit,460,708,228,60);
+    auto* Cancel=Button(Tree,TEXT("CancelButton"),TEXT("Back"));Place(Canvas,Cancel,700,708,120,60);
+    Label(TEXT("Hint"),TEXT("0–9  Type   ·   Enter  Unlock   ·   Esc  Back"),14,784,26,FLinearColor(.46,.57,.6,1));
     Tree->ForEachWidget([BP](UWidget* W){BP->WidgetVariableNameToGuidMap.FindOrAdd(W->GetFName(),FGuid::NewGuid());});
 }
 static int32 GenerateCodeSafe()
@@ -85,6 +85,22 @@ static int32 GenerateCodeSafe()
                 for(int32 I=0;I<10;++I) if(Key->DefaultValue.Contains(FString::Printf(TEXT("NumPad%d"),I)))
                 {Key->DefaultValue=Key->DefaultValue.Replace(*FString::Printf(TEXT("NumPad%d"),I),*(FString(TEXT("NumPad"))+Names[I]));++Fixed;}
         UE_LOG(LogTemp,Display,TEXT("CODE_SAFE corrected %d numpad bindings"),Fixed);
+        auto SetLabel = [Existing](const TCHAR* Name, const TCHAR* Caption)
+        {
+            CastChecked<UTextBlock>(Existing->WidgetTree->FindWidget(FName(Name)))->SetText(FText::FromString(Caption));
+        };
+        SetLabel(TEXT("Title"), TEXT("Enter Code"));
+        SetLabel(TEXT("StatusText"), TEXT("Enter the 4-digit code"));
+        SetLabel(TEXT("ClearButton_Label"), TEXT("Clear"));
+        SetLabel(TEXT("BackButton_Label"), TEXT("Delete"));
+        SetLabel(TEXT("SubmitButton_Label"), TEXT("Unlock"));
+        SetLabel(TEXT("CancelButton_Label"), TEXT("Back"));
+        SetLabel(TEXT("Hint"), TEXT("0–9  Type   ·   Enter  Unlock   ·   Esc  Back"));
+        for (auto* Graph : Graphs) for (UEdGraphNode* Node : Graph->Nodes)
+            for (auto* Input : Node->Pins)
+                if (Input && Input->DefaultTextValue.ToString().Contains(TEXT("密码错误")))
+                    Input->DefaultTextValue = FText::FromString(TEXT("Incorrect code. Try again."));
+        FBlueprintEditorUtils::MarkBlueprintAsModified(Existing);
         return Compile(Existing)&&Save(Existing)?0:1;
     }
     auto* Safe=Blueprint(TEXT("BP_CodeSafe"),AActor::StaticClass(),false,TEXT("/Game/Gameplay/CodeSafe/"));
@@ -116,7 +132,7 @@ static int32 GenerateCodeSafe()
         FGraph C{W,Back};auto* Code=C.Get(TEXT("EnteredCode"),0,250);auto* Len=C.Call(UKismetStringLibrary::StaticClass(),TEXT("Len"),250,250);Wire(Code,TEXT("EnteredCode"),Len,TEXT("S"));auto* Minus=C.Call(UKismetMathLibrary::StaticClass(),TEXT("Subtract_IntInt"),500,250);Wire(Len,TEXT("ReturnValue"),Minus,TEXT("A"));Value(Minus,TEXT("B"),TEXT("1"));auto* Left=C.Call(UKismetStringLibrary::StaticClass(),TEXT("Left"),750,250);Wire(Code,TEXT("EnteredCode"),Left,TEXT("SourceString"));Wire(Minus,TEXT("ReturnValue"),Left,TEXT("Count"));auto* Update=C.Set(TEXT("EnteredCode"),1000,0);Exec(C.Entry(),Update);Wire(Left,TEXT("ReturnValue"),Update,TEXT("EnteredCode"));auto* Refresh=C.SelfCall(TEXT("RefreshDisplay"),1250,0);Exec(Update,Refresh);
     }
     {
-        FGraph B{W,Submit};auto* Ref=B.Get(TEXT("SafeRef"),0,300);auto* Expected=B.Get(TEXT("CorrectCode"),250,300,Safe->GeneratedClass);Wire(Ref,TEXT("SafeRef"),Expected,TEXT("self"));auto* Code=B.Get(TEXT("EnteredCode"),250,550);auto* Eq=B.Call(UKismetStringLibrary::StaticClass(),TEXT("EqualEqual_StrStr"),500,300);Wire(Code,TEXT("EnteredCode"),Eq,TEXT("A"));Wire(Expected,TEXT("CorrectCode"),Eq,TEXT("B"));auto* Branch=B.Branch(750,0);Exec(B.Entry(),Branch);Wire(Eq,TEXT("ReturnValue"),Branch,TEXT("Condition"));auto* Success=B.Call(Safe->GeneratedClass,TEXT("UnlockSafe"),1000,0);Wire(Branch,TEXT("then"),Success,TEXT("execute"));Wire(Ref,TEXT("SafeRef"),Success,TEXT("self"));auto* Clear=B.SelfCall(TEXT("ClearCode"),1000,400);Wire(Branch,TEXT("else"),Clear,TEXT("execute"));SafeWidgetText(B,TEXT("StatusText"),TEXT("密码错误，请重试"),Pin(Clear,TEXT("then")),1250,400);
+        FGraph B{W,Submit};auto* Ref=B.Get(TEXT("SafeRef"),0,300);auto* Expected=B.Get(TEXT("CorrectCode"),250,300,Safe->GeneratedClass);Wire(Ref,TEXT("SafeRef"),Expected,TEXT("self"));auto* Code=B.Get(TEXT("EnteredCode"),250,550);auto* Eq=B.Call(UKismetStringLibrary::StaticClass(),TEXT("EqualEqual_StrStr"),500,300);Wire(Code,TEXT("EnteredCode"),Eq,TEXT("A"));Wire(Expected,TEXT("CorrectCode"),Eq,TEXT("B"));auto* Branch=B.Branch(750,0);Exec(B.Entry(),Branch);Wire(Eq,TEXT("ReturnValue"),Branch,TEXT("Condition"));auto* Success=B.Call(Safe->GeneratedClass,TEXT("UnlockSafe"),1000,0);Wire(Branch,TEXT("then"),Success,TEXT("execute"));Wire(Ref,TEXT("SafeRef"),Success,TEXT("self"));auto* Clear=B.SelfCall(TEXT("ClearCode"),1000,400);Wire(Branch,TEXT("else"),Clear,TEXT("execute"));SafeWidgetText(B,TEXT("StatusText"),TEXT("Incorrect code. Try again."),Pin(Clear,TEXT("then")),1250,400);
         FGraph C{W,Cancel};auto* Owner=C.Get(TEXT("SafeRef"),0,250);auto* Call=C.Call(Safe->GeneratedClass,TEXT("CloseKeypad"),300,0);Exec(C.Entry(),Call);Wire(Owner,TEXT("SafeRef"),Call,TEXT("self"));
     }
     {

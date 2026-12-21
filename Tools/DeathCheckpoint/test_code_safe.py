@@ -1,7 +1,6 @@
 """PIE safe checks: actual player F, compiled UMG keys and button delegates."""
 import unreal,time,json,traceback,tempfile
 from pathlib import Path
-root=Path(unreal.Paths.convert_relative_path_to_full(unreal.Paths.project_dir()))
 gray='SafeGraybox' in unreal.SystemLibrary.get_command_line()
 report={'map':'LVL_LevelBuild_Graybox' if gray else 'LVL_LevelBuild','checks':[],'screenshots':[]}
 shots=Path(tempfile.mkdtemp(prefix='RE01_CodeSafe_'))
@@ -9,7 +8,7 @@ state={'stage':0,'ready':0,'start':time.monotonic()}
 editor=unreal.get_editor_subsystem(unreal.LevelEditorSubsystem)
 unreal.EditorPythonScripting.set_keep_python_script_alive(True)
 def check(n,v):report['checks'].append({'name':n,'passed':bool(v)});assert v,n
-def step(s,d=.3):state.update(stage=s,ready=time.monotonic()+d)
+def step(s,d=.3):state.update(stage=s,ready=time.monotonic()+d,frames=6)
 def capture(n):
     p=shots/(n+'.png')
     if unreal.MenuValidationLibrary.capture_gameplay_frame(state['player'],str(p)):report['screenshots'].append(str(p))
@@ -22,12 +21,15 @@ def finish():
     if 'pc' in state:unreal.MenuValidationLibrary.set_player_key(state['pc'],'F',False)
     if 'pc' in state:unreal.MenuValidationLibrary.set_player_key(state['pc'],'W',False)
     unreal.unregister_slate_post_tick_callback(handle)
-    (root/('Saved/CodeSafe/test_'+report['map']+'.json')).write_text(json.dumps(report,indent=2),encoding='utf-8')
+    (shots/('test_'+report['map']+'.json')).write_text(json.dumps(report,indent=2),encoding='utf-8')
     editor.editor_request_end_play();unreal.EditorPythonScripting.set_keep_python_script_alive(False);unreal.SystemLibrary.quit_editor()
 def tick(dt):
     try:
         now=time.monotonic()
         if now-state['start']>90:raise RuntimeError('Safe test timeout')
+        if state.get('frames',0)>0:
+            state['frames']-=1
+            return
         if now<state['ready']:return
         if 'release_to' in state:
             unreal.MenuValidationLibrary.set_player_key(state['pc'],'F',False);step(state.pop('release_to'));return
@@ -61,12 +63,13 @@ def tick(dt):
             state['widget']=state['safe'].get_editor_property('KeypadWidget')
             check('F opens keypad',state['widget'].is_in_viewport())
             check('Game paused and cursor shown',unreal.GameplayStatics.is_game_paused(world) and state['pc'].show_mouse_cursor)
+            check('English prompt',str(state['widget'].get_editor_property('StatusText').get_text())=='Enter the 4-digit code')
             check('Initial input empty',code()=='');capture('keypad_empty')
             key('One');key('Two');key('Three');key('Four');key('Five');check('Input capped at four digits',code()=='1234')
             key('Enter');step(9)
         elif s==9:
             check('Wrong code keeps box locked and clears input',not state['safe'].get_editor_property('bUnlocked') and code()=='')
-            check('Wrong-code message shown','错误' in str(state['widget'].get_editor_property('StatusText').get_text()));capture('wrong_code')
+            check('Wrong-code message shown','Incorrect code. Try again.' == str(state['widget'].get_editor_property('StatusText').get_text()));capture('wrong_code')
             key('Zero');key('NumPadZero');check('Leading zeros preserved',code()=='00')
             key('BackSpace');check('Backspace removes one digit',code()=='0')
             button('Digit7');check('Mouse digit binding appends digit',code()=='07')

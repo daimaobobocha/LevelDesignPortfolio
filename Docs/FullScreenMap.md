@@ -9,10 +9,10 @@
 - 绿色菱形和 `YOU` 是玩家位置。查看另一楼层时隐藏玩家标记。
 - 再按 **M** 或点击 **M CLOSE**，关闭地图并继续游戏。按 **Esc** 或反引号会切到暂停菜单，保持暂停；再按 Esc / 反引号继续游戏。
 - 若游戏已被其他菜单暂停，M 不会再打开地图。
-- 地图初始为空白，只保留玩家位置标记；进入一个房间才显示该房间的墙体和名称。已探索区域在本次游戏中保持显示，关闭地图或切楼层不会清空；重新开始游戏会清空，尚未加入存档。
+- 地图初始为空白，只保留玩家位置标记；进入房间才显示墙体、家具和阴影，未探索区域和界面背景透明。已探索区域在本次游戏中保持显示，关闭地图或切楼层不会清空；重新开始游戏会清空，尚未加入存档。
 - 门口的短色条表示**从该房间一侧能否开启**：绿色可开，红色不可开。单侧门可能一边绿、一边红；尚未探索的另一边不显示标记。颜色不代表门当前打开还是关闭。
 
-主关卡已经放置 `Full Map - M key`，不需要手动接线、改玩家父类或添加组件。其他关卡如果需要此功能，应单独布置一个 `BP_FullMapInput`，并提供该关卡对应的底图和坐标参数。
+正式与灰盒关卡均已放置 `Full Map - M key`，不需要手动接线、改玩家父类或添加组件。其他关卡如果需要此功能，应单独布置一个 `BP_FullMapInput`，并提供该关卡对应的底图和坐标参数。
 
 ## 蓝图资产
 
@@ -28,12 +28,15 @@
 | `BP_MapDoorSide` | 只读关联原有门和房间，判断从房间这一侧能否开门 |
 | `T_MapRoom101` 等 | 按真实房间边界裁切的透明底图，未探索时隐藏整块 |
 
-地图的运行逻辑是原生 UE 节点组成的蓝图，父类分别为 Actor 和 UserWidget。
-没有新增地图 C++ 运行时类；现有玩家、手电、敌人、门和原有 HUD 资产没有修改。
+地图显示与探索记录由原有蓝图负责。隐藏门由共享的 UHiddenDoorSubsystem 单独控制。
+
+## 隐藏入口与封闭空间
+
+106 室保持独立探索。楼梯后方的 BP_Door1 保留实体碰撞，进入范围不会启用原来的 E 键或显示提示。未来拾取线索时，通过 Get World Subsystem 获取 HiddenDoorSubsystem 并调用 CollectHiddenDoorClue。此后玩家在触发区内按 E 可打开通道。重载关卡时重置。地图始终按连续墙面绘制，两侧都不显示门标记。109 是封闭空腔，地图面板始终透明。
 
 ## 修改房间名字
 
-关卡没有提供正式房间名，所以先显示 `ROOM 101`、`ROOM 201` 等编号，以及 `STAIRS`、`GALLERY`、`OPEN TO BELOW`。
+当前版本隐藏房间文字，保留原有编号和楼梯等标签控件方便编辑。
 
 打开 `WBP_FullMap` → Designer → Hierarchy，找到 `Floor1Layer` / `Floor2Layer` 下的 `RoomPanel_101` 等房间面板，其中 `RoomName_101` 等是房间文字。修改 Text 和位置，然后 Compile / Save。
 这些文字是可编辑的 UMG TextBlock，没有烘焙进图片。狭小房间可以使用短名字或换行，并调整字号。
@@ -55,8 +58,12 @@ UMG 坐标：`U = (MapMaxX - WorldX) × MapScale`，`V = (MapMaxY - WorldY) × M
 
 ## 底图范围与限制
 
-底图来自当前关卡 BSP 的实际水平截面：一楼 Z=340，二楼 Z=640，保留墙厚和切面处的门洞。主楼梯投影额外绘制在两层上。
-墙体是静态底图：移动墙体或改变布局后需要更新图片和探索区域。家具、敌人不在此原型范围。门的可开启状态会在每次打开地图时从实际门实例读取。
+两层使用正式关卡的 UE 正交深度图和 BSP 切面（Z=395、695），共用同一投影。灰盒和正式关卡使用相同的地图 UI，场景本身保留各自材质。
+墙体是静态底图：移动墙体或改变布局后需要更新图片和探索区域。家具来自俯视深度图，不追踪移动的敌人。门的可开启状态会在每次打开地图时从实际门实例读取。
+
+## 更新带阴影的底图
+
+使用 UE 编辑器加载 LVL_LevelBuild，启用 PythonScriptPlugin 并用 -ExecutePythonScript 运行 Tools/MapAuthoring/capture_relief.py。脚本在系统临时目录输出深度图与墙体数据。房间边界变化时先按下文重建探索遮罩。运行 `python Tools/MapAuthoring/render_relief.py <外部捕获目录>`，再执行 MapBlueprintAuthoring 的 -FixProjection 将透明图块和样式写入现有 UMG。只运行旧版平面图生成工具会覆盖阴影图。
 
 ## 房间探索与门状态
 
@@ -85,7 +92,7 @@ UMG 坐标：`U = (MapMaxX - WorldX) × MapScale`，`V = (MapMaxY - WorldY) × M
 
 探索版继续运行 `-InspectDoors` 导出门状态连线及实例，再运行 `Tools/MapAuthoring/build_exploration_layout.py` 分割房间，最后运行 `-Explore` 生成探索逻辑和关联实例。正常游戏不需要运行这些工具。
 
-仅修正已有探索地图的镜像：运行 `build_exploration_layout.py`，再用编辑器命令行 `-EnablePlugins=MapBlueprintAuthoring -run=MapBlueprintAuthoring -FixProjection`。这个命令更新地图纹理、现有 UMG 元素位置和 `RefreshMap` 的 X 投影，保留文字内容、探索图表、门状态图表及关卡实例，不执行完整重建。修正前备份路径记录在 `Saved/MapAuthoring/mirror_backup_path.txt`。
+更新现有地图时，重建探索遮罩后需要运行上文的 `render_relief.py`，最后用编辑器命令行 `-EnablePlugins=MapBlueprintAuthoring -run=MapBlueprintAuthoring -FixProjection`。这个命令更新地图纹理、UMG 元素位置和透明度、文字描边及 `RefreshMap` 的 X 投影，保留探索图表、门状态图表及关卡实例。
 
 **重建会覆盖地图工具创建的蓝图和房间标签。** 在 Designer 中手工改过的名字、布局或节点请先备份；也可仅重新导入两张纹理。首次修改前的关卡副本保存在 `Saved/MapAuthoring/Backup/LVL_LevelBuild.before_map.umap`，Saved 目录不纳入版本控制。
 
