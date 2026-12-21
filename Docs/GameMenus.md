@@ -16,6 +16,18 @@
 - `Content/UI/Menu/BP_MenuInput`：BeginPlay 打开开始菜单；监听 Escape/Tilde；创建暂停菜单。
 - `Content/UI/Map/WBP_FullMap`：新增 `PauseFromMap`，键盘事件分别处理 M 和 Esc/Tilde，保留地图投影与探索逻辑。
 
+## 门提示
+
+门提示现在由门蓝图自己拥有的 `DoorPromptText` TextRender 组件实现，组件文字为 `press e to open`，位置在门上方。`BP_Door`、`BP_Door1`、`BP_Door2`、`BP_Door_OneSide` 和 `BP_Door_WithKey` 都已加入该组件。提示显示/隐藏接在门原有的玩家 ActorBeginOverlap/ActorEndOverlap 链上，所以它与真正启用 E 开门的碰撞范围一致；原有开门、钥匙门和单侧门逻辑保持不变。
+
+门提示的 PIE 检查脚本为 `Tools/DoorPrompt/test_door_text_render_pie.py`，结果写入 `Saved/DoorPrompt/door_text_render_pie_results.json`。
+
+受限门按 E 的临时反馈：`BP_Door_OneSide` 在原有 `othersideopened?` 为 false 时显示 `Cannot open from this side`（字号 5）；`BP_Door_WithKey` 在 `Unlocked?` 为 false 时显示 `Key required`。正反两面同步替换，使用 Retriggerable Delay 在最后一次按键 1.5 秒后恢复 `press e to open` 和字号 8。成功开门立即恢复普通提示，离开范围仍按原逻辑隐藏。单侧门的禁止侧现在也启用输入，但 E 的开门路径由原有许可变量保护。运行时均为原生蓝图节点。
+
+两关卡共用以上资产，已分别在 `LVL_LevelBuild`、`LVL_LevelBuild_Graybox` 的临时 PIE 中验证禁止侧/允许侧、无钥匙/错误钥匙/正确钥匙、重复按键重新计时、超时恢复及离开隐藏。测试调用已编译的 E 按键绑定；未进行物理键盘手动测试。脚本：`Tools/DoorPrompt/test_denied_feedback.py`，结果：`Saved/DoorPrompt/feedback_LVL_LevelBuild.json` 和 `feedback_LVL_LevelBuild_Graybox.json`。
+
+双面位置修正：`DoorPromptText` 位于门局部 `(7,-70,135)`、Yaw=0；其子组件 `DoorPromptTextBack` 位于门局部 `(-7,-70,135)`、Yaw=180。两面都居中在把手上方，WorldSize=8，使用 `M_DoorPromptText` 无光照白色文字材质。背面继承正面的显隐。已检查关卡中门实例的组件位置、朝向和字号，并在临时 PIE 中验证靠近两侧及离开显隐。实际游戏渲染截图位于 `Saved/DoorPrompt/DoorFront.png` 和 `DoorBack.png`。
+
 菜单运行时完全由原生蓝图节点实现，父类是 UserWidget / Actor。离线生成插件仍默认禁用，不需要运行时 C++ 菜单类。
 
 ## 项目快捷键
@@ -39,6 +51,6 @@
 - 离屏 PIE 使用已编译蓝图的真实 `OnKeyDown` 事件测试 Esc、Tilde、Enter、SpaceBar、M 及重复按键，共 23 项通过，其中包含开始/暂停两张真实 UMG 图片的渲染检查。读取 UE 当前活动快捷键，确认停止 PIE 为 `Shift+Escape`；实际控制台绑定为 F10。
 - 原有地图 29 项探索/门状态、22 项开关/暂停和 77 项方向/位置检查重新通过，共 128 项。总计 183 项通过，日志未出现蓝图运行时错误。
 - 截图：`Saved/MenuAuthoring/StartMenu.png`、`PauseMenu.png`；按键结果：`Saved/MenuAuthoring/menu_key_results.json`。中文可读，按钮未截断。窗口检查被桌面上的全屏程序遮挡，所以本轮没有执行物理键盘/鼠标手动测试，采用离屏渲染及 UE 事件测试。
-- 仅新增两份菜单蓝图，修改主关卡以放置菜单 Actor，并调整地图键盘事件和提示。原有 550 个 Content 文件核对后，只有主关卡和 `WBP_FullMap` 两个文件发生变化。
+- 新增开始/暂停菜单蓝图，并在五种现有门蓝图中加入 TextRender 与提示显隐节点；修改主关卡以放置菜单 Actor，未改动敌人、门的原有开门规则或 UI 的其他资产。
 
 `MenuValidationLibrary` 只属于默认禁用的编辑器测试插件，用于注入 UE 控件事件、读取按键配置和导出 UMG 图像。游戏蓝图不引用该测试类。正常项目编译及运行不需要启用生成/测试插件。未验证打包发行版或多人游戏。

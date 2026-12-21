@@ -10,8 +10,12 @@
 #include "Misc/Paths.h"
 #include "Serialization/JsonSerializer.h"
 #include "Dom/JsonObject.h"
+#include "Editor.h"
+#include "Subsystems/EditorActorSubsystem.h"
+#include "BoardExteriorWindows.inl"
 
 IMPLEMENT_MODULE(FDefaultModuleImpl, MapBlueprintAuthoring)
+// Door prompt generation keeps front and back TextRender labels in sync.
 
 UMapBlueprintAuthoringCommandlet::UMapBlueprintAuthoringCommandlet()
 {
@@ -61,10 +65,24 @@ static int32 ExportGeometry()
 
 int32 UMapBlueprintAuthoringCommandlet::Main(const FString& Params)
 {
+    if (Params.Contains(TEXT("MobileWhiteboard"))) { extern int32 GenerateMobileWhiteboard(); return GenerateMobileWhiteboard(); }
+    if (Params.Contains(TEXT("StudyWhiteboard"))) { extern int32 GenerateStudyWhiteboard(); return GenerateStudyWhiteboard(); }
+    if (Params.Contains(TEXT("CodeSafe"))) { extern int32 GenerateCodeSafe(); return GenerateCodeSafe(); }
+    if (Params.Contains(TEXT("DeathCheckpoint"))) { extern int32 GenerateDeathCheckpoint(); return GenerateDeathCheckpoint(); }
+    if (Params.Contains(TEXT("KeyInteraction"))) { extern int32 GenerateKeyInteraction(); return GenerateKeyInteraction(); }
+    if (Params.Contains(TEXT("KeyVisual"))) { extern int32 GenerateKeyVisual(); return GenerateKeyVisual(); }
+    if (Params.Contains(TEXT("FlashlightPickup"))) { extern int32 GenerateFlashlightPickup(); return GenerateFlashlightPickup(); }
+    if (Params.Contains(TEXT("KeyPrompt"))) { extern int32 GenerateKeyPrompt(); return GenerateKeyPrompt(); }
+    if (Params.Contains(TEXT("BoardWindows"))) return BoardExteriorWindows();
     if (Params.Contains(TEXT("Menus")))
     {
         extern int32 GenerateGameMenus();
         return GenerateGameMenus();
+    }
+    if (Params.Contains(TEXT("DoorText")))
+    {
+        extern int32 GenerateDoorTextPrompts();
+        return GenerateDoorTextPrompts();
     }
     if (Params.Contains(TEXT("FixProjection")))
     {

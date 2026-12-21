@@ -20,6 +20,7 @@ public:
 
     void CollectOverlappingBoxes(const ACharacter& Character, TSet<TWeakObjectPtr<UBoxComponent>>& OutBoxes);
     void UpdateFlashlightPickups(const ACharacter& Character, UDarkAreaFlashlightComponent& Controller);
+    bool RequestFlashlightPickup(const ACharacter& Character, UDarkAreaFlashlightComponent& Controller, AActor* Pickup);
 
 protected:
     virtual bool DoesSupportWorldType(EWorldType::Type WorldType) const override;

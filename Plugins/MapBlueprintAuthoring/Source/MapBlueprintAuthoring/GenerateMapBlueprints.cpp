@@ -1,5 +1,22 @@
 // EDITOR-ONLY authoring. All generated gameplay nodes call stock Engine/UMG APIs.
 #include "CoreMinimal.h"
+#include "Kismet/KismetStringLibrary.h"
+#include "Kismet/KismetTextLibrary.h"
+#include "EdGraphUtilities.h"
+#include "Engine/StaticMesh.h"
+#include "StaticMeshAttributes.h"
+#include "MeshDescription.h"
+#include "Components/SpotLightComponent.h"
+#include "Materials/MaterialExpressionConstant.h"
+#include "Materials/MaterialExpressionVertexColor.h"
+#include "K2Node_CustomEvent.h"
+#include "K2Node_Message.h"
+#include "Components/StaticMeshComponent.h"
+#include "GameFramework/CharacterMovementComponent.h"
+#include "Materials/Material.h"
+#include "Materials/MaterialExpressionConstant3Vector.h"
+#include "Camera/PlayerCameraManager.h"
+#include "K2Node_Self.h"
 #include "AssetRegistry/AssetRegistryModule.h"
 #include "Blueprint/WidgetTree.h"
 #include "Blueprint/WidgetBlueprintGeneratedClass.h"
@@ -14,10 +31,13 @@
 #include "Components/ScaleBox.h"
 #include "Components/SizeBox.h"
 #include "Components/TextBlock.h"
+#include "Components/TextRenderComponent.h"
 #include "Components/WidgetSwitcher.h"
 #include "EdGraph/EdGraph.h"
 #include "EdGraphSchema_K2.h"
 #include "Engine/Blueprint.h"
+#include "Engine/SCS_Node.h"
+#include "Engine/SimpleConstructionScript.h"
 #include "Engine/Level.h"
 #include "Engine/Texture2D.h"
 #include "Factories/TextureFactory.h"
@@ -374,7 +394,15 @@ static UBlueprint* InputBlueprint(UWidgetBlueprint* Widget)
 }
 #include "GenerateExploredMap.inl"
 #include "FixMapProjection.inl"
+#include "GenerateDoorTextPrompt.inl"
+#include "GenerateKeyPrompt.inl"
+#include "GenerateFlashlightPickup.inl"
+#include "GenerateKeyVisual.inl"
 #include "GenerateGameMenus.inl"
+#include "GenerateCodeSafe.inl"
+#include "GenerateStudyWhiteboard.inl"
+#include "GenerateMobileWhiteboard.inl"
+#include "GenerateDeathCheckpoint.inl"
 }
 
 int32 FixMapProjection()
@@ -382,10 +410,24 @@ int32 FixMapProjection()
     return MapAuthoring::FixProjection();
 }
 
+int32 GenerateDeathCheckpoint() { return MapAuthoring::BuildDeathCheckpoint(); }
 int32 GenerateGameMenus()
 {
     return MapAuthoring::GenerateMenus();
 }
+
+int32 GenerateDoorTextPrompts()
+{
+    return MapAuthoring::GenerateDoorTextPrompts();
+}
+
+int32 GenerateKeyPrompt() { return MapAuthoring::GenerateKeyPrompt(); }
+int32 GenerateKeyInteraction() { return MapAuthoring::GenerateKeyInteraction(); }
+int32 GenerateFlashlightPickup() { return MapAuthoring::GenerateFlashlightPickup(); }
+int32 GenerateKeyVisual() { return MapAuthoring::GenerateKeyVisual(); }
+int32 GenerateCodeSafe() { return MapAuthoring::GenerateCodeSafe(); }
+int32 GenerateStudyWhiteboard() { return MapAuthoring::GenerateStudyWhiteboard(); }
+int32 GenerateMobileWhiteboard() { return MapAuthoring::GenerateMobileWhiteboard(); }
 
 int32 GenerateExploredMap()
 {

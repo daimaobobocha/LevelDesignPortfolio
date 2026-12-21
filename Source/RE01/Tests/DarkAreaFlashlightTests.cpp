@@ -10,6 +10,7 @@
 #include "Engine/Engine.h"
 #include "Engine/World.h"
 #include "GameFramework/Character.h"
+#include "GameFramework/PlayerController.h"
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDarkAreaDelayTest, "RE01.DarkAreaFlashlight.GracePeriod",
     EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
@@ -134,6 +135,17 @@ bool FDarkAreaGeometryTest::RunTest(const FString& Parameters)
         return false;
     }
     Controller->bLogTransitions = true;
+    APlayerController* PC = World->SpawnActor<APlayerController>();
+    PC->Possess(Player);
+    auto Request = [PC](ACharacter* Character, UDarkAreaFlashlightComponent* Component, AActor* Item)
+    {
+        PC->Possess(Character);
+        PC->SetControlRotation(FRotator::ZeroRotator);
+        FVector View; FRotator Rotation;
+        PC->GetPlayerViewPoint(View,Rotation);
+        Item->SetActorLocation(View+Rotation.Vector()*80.f,false,nullptr,ETeleportType::TeleportPhysics);
+        return Component->RequestFlashlightPickup(Item);
+    };
     auto Move = [Player, Controller](FVector Position)
     {
         Player->SetActorLocation(Position, false, nullptr, ETeleportType::TeleportPhysics);
@@ -157,15 +169,17 @@ bool FDarkAreaGeometryTest::RunTest(const FString& Parameters)
     TestFalse(TEXT("Extra permission cannot bypass pickup ownership"), LightsBefore[0]->IsVisible());
     Move(FVector::ZeroVector);
     TestEqual(TEXT("In A: one Box"), Controller->ActiveBoxCount, 1);
-    TestFalse(TEXT("Contact with ball does not unlock immediately"), Controller->HasCollectedFlashlight());
+    Advance(0.25f);
+    TestFalse(TEXT("Contact alone never grants interactive flashlight"), Controller->HasCollectedFlashlight());
+    TestTrue(TEXT("Focused pickup request accepted"), Request(Player,Controller,Pickup));
     TestFalse(TEXT("Inside A during pickup countdown stays off"), LightsBefore[0]->IsVisible());
     Advance(0.10f);
     TestTrue(TEXT("Pickup still exists after 0.10 seconds"), IsValid(Pickup));
     TestFalse(TEXT("Not unlocked before 0.2 seconds"), Controller->HasCollectedFlashlight());
-    // A second contact/refresh must not reset the deadline.
+    TestFalse(TEXT("Repeated pickup request cannot restart countdown"), Controller->RequestFlashlightPickup(Pickup));
     Controller->RefreshFlashlight();
     Advance(0.11f);
-    TestFalse(TEXT("Ball destroyed after 0.2 seconds"), IsValid(Pickup));
+    TestFalse(TEXT("Flashlight pickup destroyed after 0.2 seconds"), IsValid(Pickup));
     TestTrue(TEXT("Pickup completion unlocks flashlight"), Controller->HasCollectedFlashlight());
     TestTrue(TEXT("In A: actual existing spotlight is visible"), LightsBefore[0]->IsVisible());
     Move(FVector(100, 0, 0));
@@ -229,14 +243,15 @@ bool FDarkAreaGeometryTest::RunTest(const FString& Parameters)
     AActor* SecondPickup = World->SpawnActor<AActor>(PickupClass, FVector(2000, 0, 0), FRotator::ZeroRotator, Spawn);
     Advance(0.02f); // Deferred registration of the newly spawned pickup.
     RespawnController->RefreshFlashlight();
+    TestTrue(TEXT("Respawn can request a fresh pickup outside darkness"), Request(Respawn,RespawnController,SecondPickup));
     Respawn->SetActorLocation(FVector(2500, 0, 0), false, nullptr, ETeleportType::TeleportPhysics);
     Advance(0.10f);
     RespawnController->RefreshFlashlight();
-    TestTrue(TEXT("Leaving ball does not remove it before delay"), IsValid(SecondPickup));
+    TestTrue(TEXT("Leaving pickup does not remove it before delay"), IsValid(SecondPickup));
     TestFalse(TEXT("Outside pickup also waits full delay"), RespawnController->HasCollectedFlashlight());
     Advance(0.11f);
     RespawnController->RefreshFlashlight();
-    TestFalse(TEXT("Touch then walk away still consumes ball after delay"), IsValid(SecondPickup));
+    TestFalse(TEXT("Interact then walk away still consumes flashlight after delay"), IsValid(SecondPickup));
     TestTrue(TEXT("Pickup outside dark areas grants ownership"), RespawnController->HasCollectedFlashlight());
     TestFalse(TEXT("Pickup outside does not turn light on"), RespawnController->bIsFlashlightOn);
     return true;

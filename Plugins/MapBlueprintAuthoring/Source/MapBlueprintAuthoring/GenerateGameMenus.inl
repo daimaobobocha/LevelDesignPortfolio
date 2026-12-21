@@ -209,6 +209,7 @@ static int32 GenerateMenus()
         Actor->SetActorLabel(TEXT("Start Menu + Pause - Esc / `"));
         World->MarkPackageDirty(); if(!UEditorLoadingAndSavingUtils::SaveMap(World,TEXT("/Game/LVL_LevelBuild"))) return 6;
     }
-    UE_LOG(LogTemp,Display,TEXT("GAME_MENUS_GENERATED: pure Blueprint start/pause menu, Escape + Tilde, map integration"));
+    if(!Save(Input)) return 7;
+    UE_LOG(LogTemp,Display,TEXT("GAME_MENUS_GENERATED: pure Blueprint start/pause menu, Escape + Tilde, map integration; door text prompts are authored on door blueprints"));
     return 0;
 }

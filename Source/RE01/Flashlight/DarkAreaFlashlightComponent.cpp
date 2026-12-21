@@ -68,6 +68,13 @@ void UDarkAreaFlashlightComponent::SetFlashlightAllowed(bool bAllowed)
     RefreshFlashlight();
 }
 
+bool UDarkAreaFlashlightComponent::RequestFlashlightPickup(AActor* Pickup)
+{
+    ACharacter* Character = Cast<ACharacter>(GetOwner());
+    auto* Registry = GetWorld() ? GetWorld()->GetSubsystem<UDarkAreaFlashlightSubsystem>() : nullptr;
+    return Character && Registry && Registry->RequestFlashlightPickup(*Character, *this, Pickup);
+}
+
 void UDarkAreaFlashlightComponent::RefreshFlashlight()
 {
     UWorld* World = GetWorld();

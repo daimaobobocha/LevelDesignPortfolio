@@ -41,6 +41,10 @@ public:
     UFUNCTION(BlueprintPure, Category="Dark Area Flashlight|Pickup")
     bool HasCollectedFlashlight() const { return bHasCollectedFlashlight; }
 
+    /** Requests the existing 0.2s pickup countdown after a focused E interaction. */
+    UFUNCTION(BlueprintCallable, Category="Dark Area Flashlight|Pickup")
+    bool RequestFlashlightPickup(AActor* Pickup);
+
     UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Transient, Category="Dark Area Flashlight|Debug")
     int32 ActiveBoxCount = 0;
 

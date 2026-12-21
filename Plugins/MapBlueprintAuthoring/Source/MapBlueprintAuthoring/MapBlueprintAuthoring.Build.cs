@@ -9,7 +9,7 @@ public class MapBlueprintAuthoring : ModuleRules
         PrivateDependencyModuleNames.AddRange(new[] {
             "Core", "CoreUObject", "Engine", "UnrealEd", "Kismet", "KismetCompiler",
             "BlueprintGraph", "UMG", "UMGEditor", "Slate", "SlateCore", "InputCore",
-            "Json", "JsonUtilities", "AssetRegistry", "RenderCore"
+            "Json", "JsonUtilities", "AssetRegistry", "RenderCore", "MeshDescription", "StaticMeshDescription"
         });
     }
 }

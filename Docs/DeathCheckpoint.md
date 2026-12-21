@@ -1,0 +1,29 @@
+# Death cylinder and first checkpoint
+
+Implemented identically in `/Game/LVL_LevelBuild` and `/Game/LVL_LevelBuild_Graybox`, preserving each map's art and other actors.
+
+The user subsequently requested removal of the demo cylinder. Both placed cylinder instances have now been removed and the saved maps reloaded to verify zero remaining hazards, one start checkpoint per map, and unchanged transforms/classes/labels for every other actor. The death UI, checkpoint logic, and reusable cylinder Blueprint asset remain. The placement and contact tests below describe the original demo; the current maps no longer contain that test cylinder.
+
+- `/Game/Gameplay/Checkpoint/BP_DeathCylinder`: red cylinder, 75 cm diameter and 180 cm tall. Its mesh overlaps Pawns; ActorBeginOverlap compares OtherActor with the local player and applies lethal damage through the existing damage event.
+- `/Game/Gameplay/Checkpoint/BP_CheckpointStart`: first checkpoint at the placed player's original transform, location `(-430, 1030, 196)`, with a small green floor marker. Guards against repeated death and manages respawn.
+- `/Game/UI/Death/WBP_DeathScreen`: YOU DIED, return to checkpoint, quit. Enter/R returns; other keys are consumed. Gameplay pauses while the screen is visible.
+- Existing `BP_ShooterCharacter.Die` now looks for this checkpoint. In these two maps it uses the new flow; maps without the checkpoint retain the previous death sequence. The character class, parent, and unrelated graph connections are preserved.
+
+The test cylinder is 3 m ahead of the initial player, at `(-430, 730, 190)`, under `Gameplay/Hazards` in both Outliners. It can be moved or duplicated in the editor; apply equivalent changes to both maps. Keep one start checkpoint per map. The checkpoint actor's transform is the respawn transform, so its origin is at the player's capsule center, not at floor height.
+
+Respawn keeps the same pawn and world. Health returns to Max HP, velocity clears, walking resumes, control rotation resets to the checkpoint, and mouse capture returns to gameplay. Inventory, flashlight ownership, exploration, and world progress are retained. This is an in-session checkpoint, not a disk SaveGame or full level reset.
+
+All new runtime behavior is editable Blueprint/UMG. C++ changes are confined to the existing editor authoring/inspection plugin, which generates standard engine nodes. No runtime dependency on that plugin was added.
+
+## Verification
+
+- `RE01Editor Win64 Development` build succeeded with existing API deprecation/compiler-version warnings.
+- Final compilation of the checkpoint, cylinder, death widget, and existing player Blueprint: zero errors and warnings.
+- Both maps saved with zero map-check errors/warnings.
+- Disposable PIE tested both maps: real cylinder overlap, zero health, paused visible death UI, disabled movement, blocked pause/map shortcuts, duplicate-death guard, Enter and R respawn, correct position/full health, retained pawn/inventory, resumed walking/mouse capture, survival beyond the original five-second destruction delay, second death/respawn, and working pause menu afterward. 29 checks passed per map.
+- A rendered PIE run also passed and produced `Saved/DeathCheckpoint/cylinder_at_start.png` and `death_screen.png`; both were visually inspected. Rendering still logs the existing level matrix errors, and loading still warns about the pre-existing missing `WBP_DoorPrompt` reference. No Blueprint runtime access errors were observed in these tests.
+- Reports: `Saved/DeathCheckpoint/test_LVL_LevelBuild.json`, `test_LVL_LevelBuild_Graybox.json`, and `test_LVL_LevelBuild.render.json`.
+- Test source: `Tools/DeathCheckpoint/test_death_checkpoint.py`. It changes only disposable PIE state, never saves test positions to the maps.
+- Original maps and player asset backed up under `Saved/DeathCheckpoint/Backup_20261219_121154` before writing.
+
+Open either map and Play. The demo cylinder is absent. Existing damage that kills the player still opens the death screen; use the button or Enter/R to return to the starting checkpoint. No additional editor configuration is required.

@@ -1,5 +1,17 @@
 # 暗区自动手电
 
+## 当前拾取方式
+
+手电现已改为桌面上的手电筒模型和光束，两个关卡同步放置。1.5 米内准心对准后按 E，0.2 秒后拾取物消失并获得手电；不再碰球自动拾取。见 [FlashlightPickup.md](FlashlightPickup.md)。下方球形拾取记录描述早期版本。
+
+## 二楼入口黑暗走廊覆盖修复
+
+二楼西侧入口走廊在 `(200,-430,600)`、`(340,-430,600)` 的玩家位置原先没有任何暗区 Box 重叠，已拾取手电仍会按正常 0.15 秒离区规则熄灭。两个关卡均复现；原地转动视角不影响开灯状态。
+
+已在 `/Game/LVL_LevelBuild` 与 `/Game/LVL_LevelBuild_Graybox` 各添加一个现有 `BP_DarkArea` 实例，标签为 `BP_DarkArea - 2F Entrance Right Turn`，位于 `Gameplay/Dark Areas`。复用蓝图现有 Box，世界范围为 X `[-20,380]`、Y `[-580,-238]`、Z `[500,800]`，与入口及原拐角区域重叠，补齐西侧走廊横向分支。未改灯光代码、其他 Actor 的变换、玩家父类或各地图的材质表现。重新加载保存后的两个地图验证同步。
+
+`Tools/DeathCheckpoint/test_dark_corridor.py` 在两个关卡的真实 PIE 中，先验证未拾取手电时补齐区域仍不能开灯，再接触现有拾取球，通过 CharacterMovement 在 `(60,-180)` → `(60,-430)` → `(300,-430)` 间行走、停留、原路返回，逐帧检查 SpotLight 与 ActiveBoxCount。另检查走廊末端、离开后的延迟关灯、楼下不误触发、原北侧暗廊和主楼梯明亮区域保持原行为。报告位于 `Saved/FlashlightCoverage/test_*.json`，原地图备份与修复前采样位于该目录的 `Fix_*` 文件夹。
+
 已在 RE01 / UE 5.6 中加入独立 C++ 运行时模块。保留 `BP_ShooterCharacter`、它的 `BP_FirstPersonCharacter` 父类、现有 `SpotLight`、`BP_DarkArea` 和原有 Box；不需要重新接蓝图节点。
 
 ## 使用

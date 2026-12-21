@@ -8,6 +8,7 @@
 #include "Engine/World.h"
 #include "EngineUtils.h"
 #include "GameFramework/Character.h"
+#include "GameFramework/PlayerController.h"
 #include "TimerManager.h"
 
 DEFINE_LOG_CATEGORY_STATIC(LogDarkAreaRegistry, Log, All);
@@ -102,6 +103,7 @@ void UDarkAreaFlashlightSubsystem::RegisterPickup(AActor* Actor)
         return;
     }
     Pickups.Add(Actor);
+    if (Actor->ActorHasTag(TEXT("FlashlightInteractPickup"))) return;
     TInlineComponentArray<UPrimitiveComponent*> Shapes(Actor);
     for (UPrimitiveComponent* Shape : Shapes)
     {
@@ -112,6 +114,27 @@ void UDarkAreaFlashlightSubsystem::RegisterPickup(AActor* Actor)
             Shape->SetCollisionResponseToChannel(ECC_Pawn, ECR_Overlap);
         }
     }
+}
+
+bool UDarkAreaFlashlightSubsystem::RequestFlashlightPickup(const ACharacter& Character, UDarkAreaFlashlightComponent& Controller, AActor* Pickup)
+{
+    if (!IsValid(Pickup) || Pickup->GetWorld()!=GetWorld() || !PickupClass || !Pickup->IsA(PickupClass)
+        || !Pickup->ActorHasTag(TEXT("FlashlightInteractPickup")) || Controller.HasCollectedFlashlight()) return false;
+    auto* PC=Cast<APlayerController>(Character.GetController());
+    if (!PC || PC->IsPaused()) return false;
+    FVector Start; FRotator View;
+    PC->GetPlayerViewPoint(Start,View);
+    FHitResult Hit;
+    FCollisionQueryParams Params(SCENE_QUERY_STAT(FlashlightPickup),false,&Character);
+    if (!GetWorld()->LineTraceSingleByChannel(Hit,Start,Start+View.Vector()*150.f,ECC_Visibility,Params) || Hit.GetActor()!=Pickup) return false;
+    for (const auto& Entry:Pickups)
+        if (Entry.Key.IsValid() && Entry.Value.Collector.Get()==&Controller) return false;
+    auto* Progress=Pickups.Find(Pickup);
+    if (!Progress || Progress->Collector.IsValid()) return false;
+    Progress->Collector=&Controller;
+    Progress->ContactTime=GetWorld()->GetTimeSeconds();
+    UE_LOG(LogDarkAreaRegistry,Display,TEXT("%s interacted with %s; pickup completes in 0.2 game seconds."),*Character.GetName(),*Pickup->GetName());
+    return true;
 }
 
 void UDarkAreaFlashlightSubsystem::UpdateFlashlightPickups(const ACharacter& Character, UDarkAreaFlashlightComponent& Controller)
@@ -154,7 +177,7 @@ void UDarkAreaFlashlightSubsystem::UpdateFlashlightPickups(const ACharacter& Cha
             }
             continue;
         }
-        if (Controller.HasCollectedFlashlight() || bAlreadyPending)
+        if (Controller.HasCollectedFlashlight() || bAlreadyPending || Pickup->ActorHasTag(TEXT("FlashlightInteractPickup")))
         {
             continue;
         }

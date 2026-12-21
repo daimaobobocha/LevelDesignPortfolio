@@ -14,10 +14,11 @@
 int32 InspectMapDoors()
 {
     FString Out;
-    const TCHAR* Names[]={TEXT("BP_Door"),TEXT("BP_Door1"),TEXT("BP_Door2"),TEXT("BP_Door_OneSide"),TEXT("BP_Door_WithKey")};
+    const TCHAR* Names[]={TEXT("BP_Door"),TEXT("BP_Door1"),TEXT("BP_Door2"),TEXT("BP_Door_OneSide"),TEXT("BP_Door_WithKey"),TEXT("BP_Key"),TEXT("BP_ShooterCharacter")};
     for(const TCHAR* Name:Names)
     {
-        UBlueprint* BP=LoadObject<UBlueprint>(nullptr,*FString::Printf(TEXT("/Game/Actors/%s.%s"),Name,Name));
+        const TCHAR* Directory=FString(Name)==TEXT("BP_ShooterCharacter")?TEXT("/Game/Variant_Shooter/Blueprints/"):TEXT("/Game/Actors/");
+        UBlueprint* BP=LoadObject<UBlueprint>(nullptr,*FString::Printf(TEXT("%s%s.%s"),Directory,Name,Name));
         if(!BP) continue;
         Out+=FString::Printf(TEXT("\nBLUEPRINT %s parent=%s\n"),Name,*BP->ParentClass->GetPathName());
         for(const auto& V:BP->NewVariables) Out+=FString::Printf(TEXT("VAR %s %s default=%s\n"),*V.VarName.ToString(),*V.VarType.PinCategory.ToString(),*V.DefaultValue);
@@ -41,7 +42,7 @@ int32 InspectMapDoors()
     if(!W) return 1;
     for(AActor* A:W->PersistentLevel->Actors)
     {
-        if(!A || !A->GetClass()->GetName().Contains(TEXT("Door"))) continue;
+        if(!A || (!A->GetClass()->GetName().Contains(TEXT("Door")) && !A->GetClass()->GetName().Contains(TEXT("BP_Key")))) continue;
         Out+=FString::Printf(TEXT("\nINSTANCE %s name=%s class=%s loc=%s rot=%s\n"),*A->GetActorLabel(),*A->GetName(),*A->GetClass()->GetPathName(),*A->GetActorLocation().ToString(),*A->GetActorRotation().ToString());
         for(TFieldIterator<FProperty> It(A->GetClass());It;++It)
         {

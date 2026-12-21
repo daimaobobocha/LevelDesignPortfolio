@@ -1,0 +1,19 @@
+# Key aiming prompt
+
+`BP_Key` owns `KeyPromptText`, an unlit white TextRender displaying exactly `press E` at local `(0,0,54)`, above the key mesh. WorldSize is 5 and the text turns toward the player camera.
+
+The former cube is now `/Game/Gameplay/Keys/SM_BrassKey`: a flat brass key with a hollow, beveled ring, shaft, and distinct teeth. Both placed keys in both maps inherit the same shared Blueprint mesh. The original `Cube` component name is retained for existing references; its geometry scale is normalized and center is at local Z=40.7 so its bottom sits just above the garage cabinet. KeyIndex, actor positions and interaction graphs remain unchanged. The editor-only `GenerateKeyVisual` command authors the mesh and material.
+
+`tune_key_material.py` adjusts the brass material for readability in dark rooms and replaces the two graybox key instances' old grid-material overrides with that material. Other map surfaces keep their existing materials. Current actor placements are preserved, including the existing different upstairs-key locations between the two maps.
+
+Visual-update verification: `test_key_visual.py` checks both existing keys at their saved positions in each map, captures the actual PIE viewport outside the repository, sends E via the player input stack, verifies matching KeyIndex unlocking, and opens the corresponding locked door. Each map passes 10 checks; reports and instance verification are under `Saved/KeyVisual`. This focused test relocates the player in disposable PIE. An additional full-route attempt passed in graybox; the main-map attempt stopped before the keys because the previously scripted flashlight approach is now beyond range of its current placement. This visual update does not claim a new full-route pass for the main map.
+
+`RefreshKeyPrompt` runs every 0.03 seconds. A Visibility line trace runs from the player camera along its forward direction for 150 cm, ignoring the player but not the key. The prompt is visible only when the first blocking hit belongs to this key. Distance is measured to the visible key surface. The key mesh blocks Visibility so it can be targeted; existing physical collision and overlap pickup logic remain in place. Walls and doors occlude the prompt.
+
+Keys now require E while aimed at within the same 150 cm visibility trace. Only the focused key enables input, with priority 10; other keys disable input so door interactions remain available. Pressed E performs a fresh trace, then sets `KeyCollected`, hides the prompt and disables key input before running the original KeyIndex unlock chain. The existing 0.2-second destruction delay is retained. ActorBeginOverlap no longer starts collection, and the collected guard prevents repeated activation.
+
+The runtime implementation is in the existing `BP_Key` Blueprint and uses stock Unreal nodes. `GenerateKeyInteraction` in the editor-only authoring plugin performs the graph edit; no new runtime C++ class is required. The garage key keeps the art map's cabinet placement `(1720,1350,260)` in both maps; it can be picked up while standing beside the cabinet.
+
+Both `LVL_LevelBuild` and `LVL_LevelBuild_Graybox` use this shared Blueprint. `Tools/DoorPrompt/test_key_prompt.py` checks aiming, facing, near/far distance including 149/151 cm surface boundaries, obstruction, and targets behind the player. `test_key_interaction.py` sends E through the player input stack and checks invalid aim/range/obstruction, no automatic touch pickup, successful collection, and matching-key-only unlocking. These isolated checks relocate temporary PIE instances; no test placements are saved.
+
+`Tools/DeathCheckpoint/test_start_to_garage.py` separately follows the real route from a fresh game without teleporting or forcing unlocks, picks up both keys with E, and enters the garage. See `Docs/StartToGarageTest.md` for actual progression results.
