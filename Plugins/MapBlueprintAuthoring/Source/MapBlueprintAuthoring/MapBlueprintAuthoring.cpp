@@ -65,6 +65,18 @@ static int32 ExportGeometry()
 
 int32 UMapBlueprintAuthoringCommandlet::Main(const FString& Params)
 {
+    if (Params.Contains(TEXT("SafeKeyAndToolbox"))) { extern int32 GenerateSafeKeyAndToolbox(); return GenerateSafeKeyAndToolbox(); }
+    if (Params.Contains(TEXT("ElectricalBoxInteraction"))) { extern int32 GenerateElectricalBoxInteraction(); return GenerateElectricalBoxInteraction(); }
+    if (Params.Contains(TEXT("ElectricalBox"))) { extern int32 GenerateElectricalBox(); return GenerateElectricalBox(); }
+    if (Params.Contains(TEXT("StudyCompanion"))) { extern int32 GenerateStudyCompanion(); return GenerateStudyCompanion(); }
+    if (Params.Contains(TEXT("InspectStudyWall")))
+    {
+        auto* World=UEditorLoadingAndSavingUtils::LoadMap(TEXT("/Game/LVL_LevelBuild_Graybox"));if(!World)return 1;
+        for(AActor* Actor:World->PersistentLevel->Actors) if(auto* Brush=Cast<ABrush>(Actor))
+            if(Brush->GetName()==TEXT("Brush_92") && Brush->Brush && Brush->Brush->Polys)
+                for(const auto& Poly:Brush->Brush->Polys->Element) UE_LOG(LogTemp,Display,TEXT("STUDY_WALL_MATERIAL %s"),*GetPathNameSafe(Poly.Material));
+        return 0;
+    }
     if (Params.Contains(TEXT("MobileWhiteboard"))) { extern int32 GenerateMobileWhiteboard(); return GenerateMobileWhiteboard(); }
     if (Params.Contains(TEXT("StudyWhiteboard"))) { extern int32 GenerateStudyWhiteboard(); return GenerateStudyWhiteboard(); }
     if (Params.Contains(TEXT("CodeSafe"))) { extern int32 GenerateCodeSafe(); return GenerateCodeSafe(); }

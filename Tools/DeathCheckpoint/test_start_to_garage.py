@@ -31,7 +31,7 @@ walk(-80,1150);walk(-80,0);walk(0,-130);walk(240,-130);door('BP_Door_C_1','Leave
 walk(510,-130);walk(650,-150);walk(1230,-150,'Descend main stairs');walk(1750,-150,'Approach aisle between sofa and sideboard');walk(1750,700);walk(1850,770)
 door('BP_Door_WithKey_C_7','Key 1 opens downstairs locked room');walk(1850,1050)
 walk(1830,1350,'Approach key from accessible side of cabinet')
-route.append(('aim_key','BP_Key_C_1','Garage key 0 collected with E from beside cabinet'))
+route.append(('aim_key','BP_Key_C_1','Garage key 2 collected with E from beside cabinet'))
 walk(1850,1050);walk(1850,980);door('BP_Door_WithKey_C_7','Exit downstairs key room')
 walk(1750,700);walk(1750,-150);walk(1850,-150);door('BP_Door_WithKey_C_1','Open garage entrance')
 walk(1850,-460,'Enter garage');route.append(('finish',))

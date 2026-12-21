@@ -2,7 +2,13 @@
 
 `BP_Key` owns `KeyPromptText`, an unlit white TextRender displaying exactly `press E` at local `(0,0,54)`, above the key mesh. WorldSize is 5 and the text turns toward the player camera.
 
-The former cube is now `/Game/Gameplay/Keys/SM_BrassKey`: a flat brass key with a hollow, beveled ring, shaft, and distinct teeth. Both placed keys in both maps inherit the same shared Blueprint mesh. The original `Cube` component name is retained for existing references; its geometry scale is normalized and center is at local Z=40.7 so its bottom sits just above the garage cabinet. KeyIndex, actor positions and interaction graphs remain unchanged. The editor-only `GenerateKeyVisual` command authors the mesh and material.
+The former cube is now `/Game/Gameplay/Keys/SM_BrassKey`: a flat brass key with a hollow, beveled ring, shaft, and distinct teeth. Both placed keys in both maps inherit the same shared Blueprint mesh. The original `Cube` component name is retained for existing references; its geometry scale is normalized and center is at local Z=40.7 so its bottom sits just above the garage cabinet. The visual replacement preserved KeyIndex, actor positions and interaction graphs; the later garage ID correction is described below. The editor-only `GenerateKeyVisual` command authors the mesh and material.
+
+## Garage key isolation
+
+Both maps reserve ID **2** for garage entrance `BP_Door_WithKey_C_1` at `(1921, -275, 200)` and the existing garage key `BP_Key_C_1`, now inside the living-room safe. They previously shared ID 0 with five unrelated locked doors, so one pickup unlocked all six. Other door IDs remain unchanged, and the study key/door pair still uses ID 1. The ordinary front entrance `BP_Door2_C_1` has no DoorIndex and retains its existing behavior.
+
+`Tools/DeathCheckpoint/isolate_garage_key.py` backs up each map, updates only the two instance properties, saves both independently, and reopens them to check the exclusive pairing. `Tools/DoorPrompt/test_garage_key_isolation.py` runs focused PIE in both maps: reject IDs 0/1 at the garage, actually aim at and collect the saved garage key with E, open the garage with E, then press E at all five remaining ID 0 doors and verify they stay locked with `Key required`. It also checks the existing ID 1 unlock event. Reports are under `Saved/GarageKeyIsolation`; this is not a fresh full-route playthrough.
 
 `tune_key_material.py` adjusts the brass material for readability in dark rooms and replaces the two graybox key instances' old grid-material overrides with that material. Other map surfaces keep their existing materials. Current actor placements are preserved, including the existing different upstairs-key locations between the two maps.
 
@@ -12,7 +18,9 @@ Visual-update verification: `test_key_visual.py` checks both existing keys at th
 
 Keys now require E while aimed at within the same 150 cm visibility trace. Only the focused key enables input, with priority 10; other keys disable input so door interactions remain available. Pressed E performs a fresh trace, then sets `KeyCollected`, hides the prompt and disables key input before running the original KeyIndex unlock chain. The existing 0.2-second destruction delay is retained. ActorBeginOverlap no longer starts collection, and the collected guard prevents repeated activation.
 
-The runtime implementation is in the existing `BP_Key` Blueprint and uses stock Unreal nodes. `GenerateKeyInteraction` in the editor-only authoring plugin performs the graph edit; no new runtime C++ class is required. The garage key keeps the art map's cabinet placement `(1720,1350,260)` in both maps; it can be picked up while standing beside the cabinet.
+The runtime implementation is in the existing `BP_Key` Blueprint and uses stock Unreal nodes. `GenerateKeyInteraction` in the editor-only authoring plugin performs the graph edit; no new runtime C++ class is required.
+
+The garage key now requires its referenced safe to be unlocked (`bRequiresSafeUnlock`, `RequiredSafe`). `RefreshSafePickupPermission` runs before the existing ray check, so both the prompt and the fresh E-press validation enforce the prerequisite. Missing safe references deny pickup when the prerequisite is enabled; unrelated keys retain the original behavior. The mesh sits inside the safe at `(1890,410,309.8)`, and a toolbox replaces its previous countertop location. Current end-to-end coverage is `Tools/DeathCheckpoint/test_safe_garage_key.py`; older cabinet-pickup reports above describe the previous layout.
 
 Both `LVL_LevelBuild` and `LVL_LevelBuild_Graybox` use this shared Blueprint. `Tools/DoorPrompt/test_key_prompt.py` checks aiming, facing, near/far distance including 149/151 cm surface boundaries, obstruction, and targets behind the player. `test_key_interaction.py` sends E through the player input stack and checks invalid aim/range/obstruction, no automatic touch pickup, successful collection, and matching-key-only unlocking. These isolated checks relocate temporary PIE instances; no test placements are saved.
 

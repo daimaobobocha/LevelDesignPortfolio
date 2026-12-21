@@ -41,13 +41,13 @@ def tick(dt):
             unreal.SystemLibrary.execute_console_command(world,'DisableAllScreenMessages');step(1)
         elif s==1:aim();step(2,2)
         elif s==2:
-            capture('study_context');player.set_actor_location(unreal.Vector(530,1400,598.15),False,True);step(3)
+            capture('study_context');player.set_actor_location(unreal.Vector(680,1100,598.15),False,True);step(3)
         elif s==3:aim();step(4,1.5)
         elif s==4:
             capture('whiteboard_close')
             player.set_actor_location(unreal.Vector(680,1100,598.15),False,True)
             player.get_component_by_class(unreal.CharacterMovementComponent).set_movement_mode(unreal.MovementMode.MOVE_WALKING)
-            state.update(walk_start=time.monotonic(),waypoint=0,route=[(680,1280),(640,1340),(610,1390),(640,1340),(680,1280),(680,1100)]);step(5,0)
+            state.update(walk_start=time.monotonic(),waypoint=0,route=[(680,1280),(650,1320),(680,1280),(680,1100)]);step(5,0)
         elif s==5:
             if time.monotonic()-state['walk_start']>15:raise RuntimeError('Table-side aisle blocked at '+str(player.get_actor_location().to_tuple()))
             target=state['route'][state['waypoint']];pos=player.get_actor_location()

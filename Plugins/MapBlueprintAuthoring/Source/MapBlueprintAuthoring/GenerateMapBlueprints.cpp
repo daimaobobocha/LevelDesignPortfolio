@@ -402,6 +402,9 @@ static UBlueprint* InputBlueprint(UWidgetBlueprint* Widget)
 #include "GenerateCodeSafe.inl"
 #include "GenerateStudyWhiteboard.inl"
 #include "GenerateMobileWhiteboard.inl"
+#include "GenerateElectricalBox.inl"
+#include "GenerateElectricalBoxInteraction.inl"
+#include "GenerateSafeKeyAndToolbox.inl"
 #include "GenerateDeathCheckpoint.inl"
 }
 
@@ -428,6 +431,10 @@ int32 GenerateKeyVisual() { return MapAuthoring::GenerateKeyVisual(); }
 int32 GenerateCodeSafe() { return MapAuthoring::GenerateCodeSafe(); }
 int32 GenerateStudyWhiteboard() { return MapAuthoring::GenerateStudyWhiteboard(); }
 int32 GenerateMobileWhiteboard() { return MapAuthoring::GenerateMobileWhiteboard(); }
+int32 GenerateStudyCompanion() { return MapAuthoring::GenerateStudyCompanion(); }
+int32 GenerateElectricalBox() { return MapAuthoring::GenerateElectricalBox(); }
+int32 GenerateElectricalBoxInteraction() { return MapAuthoring::GenerateElectricalBoxInteraction(); }
+int32 GenerateSafeKeyAndToolbox() { return MapAuthoring::GenerateSafeKeyAndToolbox(); }
 
 int32 GenerateExploredMap()
 {

@@ -36,7 +36,8 @@ def tick(dt):
             actors=unreal.GameplayStatics.get_all_actors_of_class(world,unreal.Actor)
             menu=next(a for a in actors if a.get_class().get_name()=='BP_MenuInput_C')
             unreal.MenuValidationLibrary.dispatch_widget_key(menu.get_editor_property('MenuWidget'),'Enter')
-            state['key']=next(a for a in actors if a.get_class().get_name()=='BP_Key_C' and a.get_editor_property('KeyIndex')==0)
+            state['key']=next(a for a in actors if a.get_name()=='BP_Key_C_1')
+            state['garage_index']=state['key'].get_editor_property('KeyIndex')
             state['key_name']=state['key'].get_name();state['text']=state['key'].get_component_by_class(unreal.TextRenderComponent)
             state['doors']=[a for a in actors if a.get_class().get_name()=='BP_Door_WithKey_C']
             state['pc']=unreal.GameplayStatics.get_player_controller(world,0)
@@ -72,7 +73,7 @@ def tick(dt):
         elif s==10:
             present=any(a.get_name()==state['key_name'] for a in unreal.GameplayStatics.get_all_actors_of_class(world,unreal.Actor))
             check('Focused E destroys collected key',not present)
-            check('Only matching KeyIndex doors unlock',all(d.get_editor_property('Unlocked?')==(d.get_editor_property('DoorIndex')==0) for d in state['doors']))
+            check('Only matching KeyIndex doors unlock',all(d.get_editor_property('Unlocked?')==(d.get_editor_property('DoorIndex')==state['garage_index']) for d in state['doors']))
             report['passed']=True;finish()
     except Exception:
         report.update(passed=False,error=traceback.format_exc());finish()

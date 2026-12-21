@@ -5,7 +5,7 @@ root=Path(unreal.Paths.convert_relative_path_to_full(unreal.Paths.project_dir())
 editor=unreal.get_editor_subsystem(unreal.LevelEditorSubsystem)
 actors=unreal.get_editor_subsystem(unreal.EditorActorSubsystem)
 def key():
-    matches=[a for a in actors.get_all_level_actors() if a.get_class().get_name()=='BP_Key_C' and a.get_editor_property('KeyIndex')==0]
+    matches=[a for a in actors.get_all_level_actors() if a.get_class().get_name()=='BP_Key_C' and a.get_name()=='BP_Key_C_1']
     assert len(matches)==1,'Expected one garage key'
     return matches[0]
 def snapshot():

@@ -34,6 +34,7 @@ def tick(dt):
             menu=next(a for a in actors if a.get_class().get_name()=='BP_MenuInput_C')
             unreal.MenuValidationLibrary.dispatch_widget_key(menu.get_editor_property('MenuWidget'),'Enter')
             state.update(player=player,pc=unreal.GameplayStatics.get_player_controller(world,0),camera=unreal.GameplayStatics.get_player_camera_manager(world,0),keys={a.get_editor_property('KeyIndex'):a for a in actors if a.get_class().get_name()=='BP_Key_C'},doors={a.get_name():a for a in actors if a.get_class().get_name()=='BP_Door_WithKey_C'})
+            state['garage_index']=state['doors']['BP_Door_WithKey_C_1'].get_editor_property('DoorIndex')
             check('Both existing keys use brass key mesh',len(state['keys'])==2 and all(mesh(k).static_mesh.get_name()=='SM_BrassKey' for k in state['keys'].values()))
             player.get_component_by_class(unreal.CharacterMovementComponent).disable_movement();step(1)
         elif s==1:
@@ -51,7 +52,7 @@ def tick(dt):
         elif s==5:
             check('Key '+str(i)+' collected by E',not any(a.get_name()==state['name'] for a in unreal.GameplayStatics.get_all_actors_of_class(world,unreal.Actor)))
             check('Matching doors unlocked for key '+str(i),all(d.get_editor_property('Unlocked?') for d in state['doors'].values() if d.get_editor_property('DoorIndex')==i))
-            if i==1:check('Garage remains locked before key 0',not state['doors']['BP_Door_WithKey_C_1'].get_editor_property('Unlocked?'))
+            if i==1:check('Garage remains locked before its own key',not state['doors']['BP_Door_WithKey_C_1'].get_editor_property('Unlocked?'))
             state['door']=state['doors']['BP_Door_WithKey_C_7' if i==1 else 'BP_Door_WithKey_C_1']
             player.set_actor_location(unreal.Vector(1850,770 if i==1 else -150,298.15),False,True);step(6)
         elif s==6:aim(state['door']);step(7)
@@ -59,7 +60,7 @@ def tick(dt):
         elif s==8:unreal.MenuValidationLibrary.set_player_key(state['pc'],'E',False);step(9,.5)
         elif s==9:
             check('Corresponding door opens with E for key '+str(i),mesh(state['door']).get_collision_enabled()==unreal.CollisionEnabled.NO_COLLISION)
-            if i==1:state['index']=0;step(1)
+            if i==1:state['index']=state['garage_index'];step(1)
             else:report['passed']=True;finish()
     except Exception:report.update(passed=False,error=traceback.format_exc());finish()
 handle=unreal.register_slate_post_tick_callback(tick)
