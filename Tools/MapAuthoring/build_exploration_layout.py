@@ -14,6 +14,8 @@ OUT = ROOT / 'Tools/MapAuthoring/Generated/Exploration'
 OUT.mkdir(parents=True, exist_ok=True)
 project, polys = m['project'], m['polys']
 rooms = []
+names_file = ROOT / 'Tools/MapAuthoring/room_names.json'
+room_names = json.loads(names_file.read_text(encoding='utf-8')) if names_file.exists() else {}
 
 def rectangles(p):
     """Exact orthogonal decomposition; tiny bevels below one world unit are simplified."""
@@ -29,6 +31,7 @@ def rectangles(p):
     return result
 
 def add_room(rid, floor, name, p, anchor, reveal=None):
+    name = room_names.get(str(rid), name)
     p=p.buffer(0).simplify(1,preserve_topology=True)
     reveal=(reveal if reveal is not None else p).buffer(23,join_style=2)
     mask=Image.new('L',m['SIZE'],0); d=ImageDraw.Draw(mask)

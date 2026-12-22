@@ -1,5 +1,7 @@
 // EDITOR-ONLY authoring. All generated gameplay nodes call stock Engine/UMG APIs.
 #include "CoreMinimal.h"
+#include "Kismet/KismetArrayLibrary.h"
+#include "K2Node_CallArrayFunction.h"
 #include "Kismet/KismetStringLibrary.h"
 #include "Kismet/KismetTextLibrary.h"
 #include "EdGraphUtilities.h"
@@ -393,8 +395,10 @@ static UBlueprint* InputBlueprint(UWidgetBlueprint* Widget)
     Compile(BP); return BP;
 }
 #include "GenerateExploredMap.inl"
+#include "MapKnowledge.inl"
 #include "FixMapProjection.inl"
 #include "GenerateDoorTextPrompt.inl"
+#include "GenerateDoorHandleReveal.inl"
 #include "GenerateKeyPrompt.inl"
 #include "GenerateFlashlightPickup.inl"
 #include "GenerateKeyVisual.inl"
@@ -425,6 +429,8 @@ int32 GenerateDoorTextPrompts()
 }
 
 int32 GenerateKeyPrompt() { return MapAuthoring::GenerateKeyPrompt(); }
+int32 GenerateDoorHandleReveal() { return MapAuthoring::BuildDoorHandleReveal(); }
+int32 GenerateMapKnowledge() { return MapAuthoring::BuildMapKnowledge(); }
 int32 GenerateKeyInteraction() { return MapAuthoring::GenerateKeyInteraction(); }
 int32 GenerateFlashlightPickup() { return MapAuthoring::GenerateFlashlightPickup(); }
 int32 GenerateKeyVisual() { return MapAuthoring::GenerateKeyVisual(); }

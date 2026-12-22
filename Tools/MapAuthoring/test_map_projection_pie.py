@@ -80,12 +80,13 @@ def tick(dt):
             label=child(panel,'RoomName_'+str(rid))
             image=child(panel,'RoomImage_'+str(rid))
             pp,lp=pos(panel),pos(label)
+            label_size=label.get_editor_property('slot').get_size()
             actual=at(*anchor,room['floor'])
             size=panel.get_editor_property('slot').get_size()
             image_size=image.get_editor_property('slot').get_size()
             scale=label.get_editor_property('render_transform').scale
             check(f'Room {rid}: marker, label and tile agree with top-down camera',
-                  near(actual,expected) and near((pp.x+lp.x+55,pp.y+lp.y+12),expected)
+                  near(actual,expected) and near((pp.x+lp.x+label_size.x/2,pp.y+lp.y+label_size.y/2),expected)
                   and 0<=actual[0]-pp.x<=size.x and 0<=actual[1]-pp.y<=size.y
                   and near((size.x,size.y),(image_size.x,image_size.y))
                   and switch.get_active_widget_index()==room['floor']-1 and scale.x>0 and scale.y>0)

@@ -110,7 +110,15 @@ static void ExplorationGraph(UWidgetBlueprint* BP,UBlueprint* Rooms,UBlueprint* 
     // Replace this function only; preserve original navigation/coordinate functions.
     for(int i=BP->FunctionGraphs.Num()-1;i>=0;--i) if(BP->FunctionGraphs[i]->GetFName()==TEXT("RefreshExploration")) FBlueprintEditorUtils::RemoveGraph(BP,BP->FunctionGraphs[i]);
     auto* G=Function(BP,TEXT("RefreshExploration")); Compile(BP); FGraph B{BP,G};
+    const bool Knowledge=Doors->GeneratedClass->FindFunctionByName(TEXT("RefreshKnowledge"))!=nullptr;
     auto* RoomActors=AllActors(B,Rooms->GeneratedClass,200,0); Exec(B.Entry(),RoomActors);
+    if(Knowledge)
+    {
+        Pin(B.Entry(),TEXT("then"))->BreakAllPinLinks();
+        auto* Button=B.Get(TEXT("Floor2Button"),-400,-400);
+        auto* Hide=B.Call(UWidget::StaticClass(),TEXT("SetVisibility"),0,-400);
+        Wire(Button,TEXT("Floor2Button"),Hide,TEXT("self"));Value(Hide,TEXT("InVisibility"),TEXT("Collapsed"));Exec(B.Entry(),Hide);Exec(Hide,RoomActors);
+    }
     auto* Loop=Each(B,500,0); Wire(RoomActors,TEXT("then"),Loop,TEXT("Exec")); Wire(RoomActors,TEXT("OutActors"),Loop,TEXT("Array"));
     auto* RoomCast=PureCast(B,Rooms->GeneratedClass,Pin(Loop,TEXT("Array Element")),750,180);
     auto* Update=B.Call(Rooms->GeneratedClass,TEXT("CheckDiscovery"),1000,0); Wire(Loop,TEXT("LoopBody"),Update,TEXT("execute")); Link(RoomCast->GetCastResultPin(),Pin(Update,TEXT("self")));
@@ -118,6 +126,17 @@ static void ExplorationGraph(UWidgetBlueprint* BP,UBlueprint* Rooms,UBlueprint* 
     auto* Discovered=Prop(B,Rooms->GeneratedClass,TEXT("bDiscovered"),RoomCast->GetCastResultPin(),1000,380);
     auto* Widgets=WidgetArray(B,Panels,-400,550); auto* Item=ArrayItem(B,Pin(Widgets,TEXT("Array")),Idx,1250,200);
     VisibilityBranch(B,Pin(Update,TEXT("then")),Discovered,Item->GetResultPin(),1500,0);
+    if(Knowledge)
+    {
+        auto* Out=Pin(Update,TEXT("then"));auto Previous=Out->LinkedTo;Out->BreakAllPinLinks();
+        auto* F=Prop(B,Rooms->GeneratedClass,TEXT("Floor"),RoomCast->GetCastResultPin(),1000,-400);
+        auto* Eq=B.Call(UKismetMathLibrary::StaticClass(),TEXT("EqualEqual_IntInt"),1250,-400);Link(F,Pin(Eq,TEXT("A")));Value(Eq,TEXT("B"),TEXT("2"));
+        auto* And=B.Call(UKismetMathLibrary::StaticClass(),TEXT("BooleanAND"),1500,-400);Link(Discovered,Pin(And,TEXT("A")));Wire(Eq,TEXT("ReturnValue"),And,TEXT("B"));
+        auto* Gate=B.Branch(1750,-400);Link(Out,Pin(Gate,TEXT("execute")));Wire(And,TEXT("ReturnValue"),Gate,TEXT("Condition"));
+        auto* Button=B.Get(TEXT("Floor2Button"),1750,-650);auto* Show=B.Call(UWidget::StaticClass(),TEXT("SetVisibility"),2000,-400);
+        Wire(Button,TEXT("Floor2Button"),Show,TEXT("self"));Value(Show,TEXT("InVisibility"),TEXT("Visible"));Wire(Gate,TEXT("then"),Show,TEXT("execute"));
+        for(auto* P:Previous){Link(Pin(Show,TEXT("then")),P);Link(Pin(Gate,TEXT("else")),P);}
+    }
     auto* DoorActors=AllActors(B,Doors->GeneratedClass,2200,0); Wire(Loop,TEXT("Completed"),DoorActors,TEXT("execute"));
     auto* DL=Each(B,2500,0); Wire(DoorActors,TEXT("then"),DL,TEXT("Exec")); Wire(DoorActors,TEXT("OutActors"),DL,TEXT("Array"));
     auto* DC=PureCast(B,Doors->GeneratedClass,Pin(DL,TEXT("Array Element")),2750,200);
@@ -130,7 +149,23 @@ static void ExplorationGraph(UWidgetBlueprint* BP,UBlueprint* Rooms,UBlueprint* 
     Value(Colors,TEXT("A"),TEXT("(R=0.04,G=0.9,B=0.25,A=1.0)")); Value(Colors,TEXT("B"),TEXT("(R=1.0,G=0.06,B=0.04,A=1.0)"));
     auto* MarkArray=WidgetArray(B,Markers,2200,850); auto* Mark=ArrayItem(B,Pin(MarkArray,TEXT("Array")),DI,3550,200);
     auto* Color=B.Call(UBorder::StaticClass(),TEXT("SetBrushColor"),3800,0); Exec(DU,Color); Link(Mark->GetResultPin(),Pin(Color,TEXT("self"))); Wire(Colors,TEXT("ReturnValue"),Color,TEXT("InBrushColor"));
-    VisibilityBranch(B,Pin(Color,TEXT("then")),Known,Mark->GetResultPin(),4100,0);
+    UEdGraphPin* MarkerVisible=Known;
+    if(Knowledge)
+    {
+        Pin(DU,TEXT("then"))->BreakAllPinLinks();
+        auto* Refresh=B.Call(Doors->GeneratedClass,TEXT("RefreshKnowledge"),3300,-300);Link(DC->GetCastResultPin(),Pin(Refresh,TEXT("self")));Exec(DU,Refresh);Exec(Refresh,Color);
+        auto* Open=Prop(B,Doors->GeneratedClass,TEXT("bOpenedForMap"),DC->GetCastResultPin(),3000,700);
+        auto* OneUse=Prop(B,Doors->GeneratedClass,TEXT("bOneUseEntrance"),DC->GetCastResultPin(),2750,950);
+        auto* Reusable=B.Call(UKismetMathLibrary::StaticClass(),TEXT("Not_PreBool"),3000,1050);Link(OneUse,Pin(Reusable,TEXT("A")));
+        auto* PersistentOpen=B.Call(UKismetMathLibrary::StaticClass(),TEXT("BooleanAND"),3250,1050);Link(Open,Pin(PersistentOpen,TEXT("A")));Wire(Reusable,TEXT("ReturnValue"),PersistentOpen,TEXT("B"));
+        auto* Allowed=B.Call(UKismetMathLibrary::StaticClass(),TEXT("BooleanOR"),3300,750);Wire(PersistentOpen,TEXT("ReturnValue"),Allowed,TEXT("A"));Link(Can,Pin(Allowed,TEXT("B")));
+        Pin(Colors,TEXT("bPickA"))->BreakAllPinLinks();Wire(Allowed,TEXT("ReturnValue"),Colors,TEXT("bPickA"));
+        auto* K=Prop(B,Doors->GeneratedClass,TEXT("bKnown"),DC->GetCastResultPin(),3300,950);
+        auto* Unknown=B.Call(UKismetMathLibrary::StaticClass(),TEXT("SelectColor"),3550,750);Link(K,Pin(Unknown,TEXT("bPickA")));Wire(Colors,TEXT("ReturnValue"),Unknown,TEXT("A"));Value(Unknown,TEXT("B"),TEXT("(R=0.35,G=0.35,B=0.35,A=1)"));
+        Pin(Color,TEXT("InBrushColor"))->BreakAllPinLinks();Wire(Unknown,TEXT("ReturnValue"),Color,TEXT("InBrushColor"));
+        MarkerVisible=Prop(B,Doors->GeneratedClass,TEXT("bMapVisible"),DC->GetCastResultPin(),3800,350);
+    }
+    VisibilityBranch(B,Pin(Color,TEXT("then")),MarkerVisible,Mark->GetResultPin(),4100,0);
     // Append after the existing Construct -> RefreshMap chain.
     UEdGraph* EG=BP->UbergraphPages[0]; FGraph E{BP,EG}; UK2Node_CallFunction* Existing=nullptr;
     TArray<UEdGraphNode*> Old;

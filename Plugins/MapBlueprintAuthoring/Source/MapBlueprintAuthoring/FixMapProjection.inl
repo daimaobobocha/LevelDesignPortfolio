@@ -107,13 +107,10 @@ static int32 FixProjection()
         if (auto* Label = Cast<UTextBlock>(Child))
         {
             if (Label->GetName().StartsWith(TEXT("RoomName_")))
-                Label->SetRenderOpacity(0.f);
-            else
-            {
-                auto Font = Label->GetFont();
-                Font.OutlineSettings.OutlineSize = 2;
-                Label->SetFont(Font);
-            }
+                Label->SetRenderOpacity(1.f);
+            auto Font = Label->GetFont();
+            Font.OutlineSettings.OutlineSize = 2;
+            Label->SetFont(Font);
         }
     });
     SideIndex=0;

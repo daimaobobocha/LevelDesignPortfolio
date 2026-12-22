@@ -36,7 +36,15 @@
 
 ## 修改房间名字
 
-当前版本隐藏房间文字，保留原有编号和楼梯等标签控件方便编辑。
+当前版本显示英文房间用途名称，带文字描边；名称随所属房间探索后显示，未探索区域不提前显示名称。封闭空腔 109 仍保持隐藏。
+
+名称配置在 `Tools/MapAuthoring/room_names.json`。修改后在 UE Python 命令行运行 `Tools/MapAuthoring/apply_room_names.py`，只更新共享 `WBP_FullMap` 的文字和探索布局元数据，不重建底图或改变探索逻辑；两个关卡共用该界面。`build_exploration_layout.py` 也读取此配置，重建时不再恢复 ROOM 编号。
+
+一楼：101 KITCHEN、102 STORAGE、103 LIVING ROOM、104 HALLWAY、105 BATHROOM、107 LAUNDRY ROOM、108 GARAGE；106 使用通用名称 BACK ROOM，110 为 STAIRS。
+
+窄走廊标签顺着通道竖排，小房间使用较小字号，防止房间面板裁掉文字。重新生成地图后再次执行 `apply_room_names.py`，恢复这些标签排版。
+
+二楼：201 STUDY、202 BEDROOM 1、205 BEDROOM 2、208 BEDROOM 3，203/206 为 BATHROOM，204/210/211 为 HALLWAY，209 为 BALCONY。207 暂按第三间卧室的附属分区同名标为 BEDROOM 3；仅共享名称，不合并探索区域。
 
 打开 `WBP_FullMap` → Designer → Hierarchy，找到 `Floor1Layer` / `Floor2Layer` 下的 `RoomPanel_101` 等房间面板，其中 `RoomName_101` 等是房间文字。修改 Text 和位置，然后 Compile / Save。
 这些文字是可编辑的 UMG TextBlock，没有烘焙进图片。狭小房间可以使用短名字或换行，并调整字号。
@@ -115,3 +123,15 @@ UMG 坐标：`U = (MapMaxX - WorldX) × MapScale`，`V = (MapMaxY - WorldY) × M
 - 离线核对 21 个房间的标签点都只落入自己的探索区域，50 个门侧标记都关联同楼层房间。
 
 测试只移动 PIE 临时玩家，不保存测试位移。没有测试打包后的独立发行版或多人游戏。
+
+## 门信息与楼层解锁
+
+`MapKnowledge.inl` / `-MapKnowledge` 在现有蓝图上追加规则，不重建地图底图或房间文字。
+- 房间未探索时不显示该房间；邻近已探索房间的门可以显示两侧标记，未知侧为灰色。
+- 进入房间只显示灰色门标记，不透露通行状态；在交互范围内按 E 尝试后才确认该侧的红/绿状态。实际开门执行到门板取消碰撞后记录 `MapDoorOpened`，两侧都变绿，记录保持到本次游戏结束。
+- 二楼按钮默认折叠；任一二楼地图房间被探索后显示，下楼后仍保留。
+- 移除 Description、Legend、MapNotes 的说明文字。
+- `Tools/DoorPrompt/hide_entrance_inside_prompt.py` 只隐藏两个关卡中 `BP_Door2_C_1` 朝室内的 TextRender（Hidden In Game），保留室外提示和原开门行为。
+- `Tools/MapAuthoring/test_map_knowledge.py` 在临时 PIE 中检查这些规则，报告和预览写入系统临时目录。
+
+入户门特例：两个关卡的 `BP_Door2_C_1` 所属地图侧启用 `bOneUseEntrance`。其开门记录用于确认门状态，但不会再覆盖成绿色；室内侧沿用不可通行的红色。普通门仍保持开门后两侧变绿。此改动只调整地图判定，不改门本身的开关逻辑。
