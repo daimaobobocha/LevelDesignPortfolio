@@ -48,7 +48,7 @@ def tick(dt):
         elif s==2:press(False);step(3,.5)
         elif s==3:
             check('Garage E before pickup stays closed',not state['garage'].get_editor_property('DoorOpen'))
-            check('Garage shows Key required',any(str(t.text)=='Key required' and t.is_visible() for t in state['garage'].get_components_by_class(unreal.TextRenderComponent)))
+            check('Garage names its key',any(str(t.text)=='Requires Garage Key' and t.is_visible() for t in state['garage'].get_components_by_class(unreal.TextRenderComponent)))
             move(1830,1350);step(4)
         elif s==4:aim(state['key']);state['retries']=0;step(5)
         elif s==5:

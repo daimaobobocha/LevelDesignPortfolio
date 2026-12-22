@@ -33,7 +33,7 @@ def tick(dt):
             keys=[a for a in actors if a.get_class().get_name()=='BP_Key_C']
             check('Existing keys have prompt component',len(keys)>0 and all(len(k.get_components_by_class(unreal.TextRenderComponent))==1 for k in keys))
             state['key']=keys[0];state['text']=keys[0].get_component_by_class(unreal.TextRenderComponent)
-            check('Exact requested label',str(state['text'].text)=='press E')
+            check('Exact requested label',str(state['text'].text)=={1:'Storage Room Key',2:'Garage Key'}[state['key'].get_editor_property('KeyIndex')]+'\nPress E')
             state['controller']=unreal.GameplayStatics.get_player_controller(world,0)
             state['camera']=unreal.GameplayStatics.get_player_camera_manager(world,0)
             state['door']=next(a for a in actors if a.get_class().get_name()=='BP_Door_C')

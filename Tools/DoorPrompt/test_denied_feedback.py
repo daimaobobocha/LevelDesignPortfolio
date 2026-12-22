@@ -39,7 +39,7 @@ def tick(dt):
             menu=next(a for a in actors if a.get_class().get_name()=='BP_MenuInput_C')
             menu.get_editor_property('MenuWidget').call_method('ResumeGame')
             state['one']=next(a for a in actors if a.get_class().get_name()=='BP_Door_OneSide_C')
-            state['key']=next(a for a in actors if a.get_class().get_name()=='BP_Door_WithKey_C')
+            state['key']=next(a for a in actors if a.get_name()=='BP_Door_WithKey_C_7')
             move(state['one'],-95);step(1)
         elif s==1:
             check('Blocked side stays locked',not state['one'].get_editor_property('othersideopened?'))
@@ -57,10 +57,10 @@ def tick(dt):
             press(state['one']);check('Allowed side opens door',state['one'].get_editor_property('oppened?'))
             labels(state['one'],'press e to open');move(state['key'],-95);step(6)
         elif s==6:
-            press(state['key']);labels(state['key'],'Key required')
+            press(state['key']);labels(state['key'],'Requires Storage Room Key')
             check('Locked key door stays shut',not state['key'].get_editor_property('DoorOpen'));step(7,1.7)
         elif s==7:
-            labels(state['key'],'press e to open')
+            labels(state['key'],'Requires Storage Room Key')
             press(state['key'])
             index=state['key'].get_editor_property('DoorIndex')
             state['key'].call_method('Unlock',args=(index+10000,))

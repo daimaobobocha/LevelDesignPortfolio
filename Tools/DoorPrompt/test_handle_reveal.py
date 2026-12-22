@@ -133,7 +133,7 @@ def scenario():
     shot('key_door_black')
     yield from press()
     check('Locked E reveals without opening', restored(locked) and not opened(locked))
-    check('Key-required feedback retained', all(str(t.text) == 'Key required' for t in locked.get_components_by_class(unreal.TextRenderComponent)))
+    check('Key-required feedback retained', all(str(t.text) == 'Requires Storage Room Key' for t in locked.get_components_by_class(unreal.TextRenderComponent)))
     shot('key_door_red')
     yield from press()
     check('Repeated E does not replace cached colors with black', restored(locked))

@@ -68,7 +68,7 @@ def tick(dt):
         elif s==8:
             uncollected('Touching key without E no longer collects');place(100);step(9)
         elif s==9:
-            check('Focused key shows press E',state['text'].is_visible() and str(state['text'].text)=='press E')
+            check('Focused key shows press E',state['text'].is_visible() and str(state['text'].text)=='Garage Key\nPress E')
             uncollected('Aiming alone does not collect');press(10)
         elif s==10:
             present=any(a.get_name()==state['key_name'] for a in unreal.GameplayStatics.get_all_actors_of_class(world,unreal.Actor))

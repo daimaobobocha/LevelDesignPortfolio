@@ -72,7 +72,9 @@ def tick(dt):
                 check('Door has front and back DoorPromptText TextRenders: ' + door.get_class().get_name(), len(comps) == 2)
                 if door == state['door']:
                     state['components'] = comps
-                check('Door prompt texts are correct: ' + door.get_class().get_name(), all(str(comp.get_editor_property('text')) == 'press e to open' for comp in comps))
+                index = door.get_editor_property('DoorIndex') if door.get_class().get_name() == 'BP_Door_WithKey_C' else None
+                expected = {1: 'Requires Storage Room Key', 2: 'Requires Garage Key'}.get(index, 'press e to open')
+                check('Door prompt texts are correct: ' + door.get_class().get_name(), all(str(comp.get_editor_property('text')) == expected for comp in comps))
                 for comp in comps:
                     local = unreal.MathLibrary.inverse_transform_location(door.get_actor_transform(), comp.get_world_location())
                     check('Text centered over handle and outside door face: '+comp.get_name(), abs(local.y+70)<0.1 and abs(local.z-135)<0.1 and abs(abs(local.x)-7)<0.1)

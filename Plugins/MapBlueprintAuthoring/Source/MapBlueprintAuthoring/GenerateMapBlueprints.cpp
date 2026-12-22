@@ -399,6 +399,7 @@ static UBlueprint* InputBlueprint(UWidgetBlueprint* Widget)
 #include "FixMapProjection.inl"
 #include "GenerateDoorTextPrompt.inl"
 #include "GenerateDoorHandleReveal.inl"
+#include "GenerateKeyNames.inl"
 #include "GenerateKeyPrompt.inl"
 #include "GenerateFlashlightPickup.inl"
 #include "GenerateKeyVisual.inl"
@@ -430,6 +431,7 @@ int32 GenerateDoorTextPrompts()
 
 int32 GenerateKeyPrompt() { return MapAuthoring::GenerateKeyPrompt(); }
 int32 GenerateDoorHandleReveal() { return MapAuthoring::BuildDoorHandleReveal(); }
+int32 GenerateKeyNames() { return MapAuthoring::BuildKeyNames(); }
 int32 GenerateMapKnowledge() { return MapAuthoring::BuildMapKnowledge(); }
 int32 GenerateKeyInteraction() { return MapAuthoring::GenerateKeyInteraction(); }
 int32 GenerateFlashlightPickup() { return MapAuthoring::GenerateFlashlightPickup(); }
