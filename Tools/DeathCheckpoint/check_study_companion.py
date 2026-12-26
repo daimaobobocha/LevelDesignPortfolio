@@ -51,8 +51,8 @@ def tick(dt):
                 check(board.get_class().get_name()+' four caster wheels',sum(p.get_name().startswith('CasterWheel') for p in parts)==4)
             check('Full paper mesh is visible',any(p.static_mesh and p.static_mesh.get_name()=='SM_WhiteboardFullPaper' and p.is_visible() for p in companion[0].get_components_by_class(unreal.StaticMeshComponent)))
             door=next(a for a in actors if a.get_name()=='BP_Door_OneSide_C_7')
-            expected='M_PrototypeGrid' if gray else 'M_AgedPlaster'
-            check('Door uses surrounding wall material in PIE',mesh(door).get_material(0).get_name()==expected)
+            expected='M_PrototypeGrid'
+            check('Study door uses its original panel material in PIE',mesh(door).get_material(0).get_name()==expected)
             check('Both keys remain',len([a for a in actors if a.get_class().get_name()=='BP_Key_C'])==2)
             state.update(player=player,door=door,pc=unreal.GameplayStatics.get_player_controller(world,0),camera=unreal.GameplayStatics.get_player_camera_manager(world,0),movement=player.get_component_by_class(unreal.CharacterMovementComponent),key_actor=next(a for a in actors if a.get_name()=='BP_Key_C_2'))
             state['movement'].disable_movement();teleport(380,1000)

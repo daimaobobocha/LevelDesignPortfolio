@@ -16,11 +16,9 @@ for name in ['LVL_LevelBuild','LVL_LevelBuild_Graybox']:
     door=next(a for a in allactors if a.get_name()=='BP_Door_OneSide_C_7')
     assert (door.get_actor_location()-unreal.Vector(818,1116,500)).length()<1
     panel=next(c for c in door.get_components_by_class(unreal.StaticMeshComponent) if c.get_name()=='Cube')
-    if name=='LVL_LevelBuild':
-        wall=next(a for a in allactors if a.get_actor_label()=='F2 - Weathered Walls')
-        material=wall.get_component_by_class(unreal.StaticMeshComponent).get_material(0)
-    else:
-        material=unreal.load_asset('/Game/LevelPrototyping/Materials/M_PrototypeGrid')
+    # The study door retains its original panel; the stairwell door is the
+    # wall-camouflaged door (see restore_door_material_assignment.py).
+    material=unreal.load_asset('/Game/LevelPrototyping/Materials/M_PrototypeGrid')
     assert material
     panel.set_material(0,material)
     boards=[a for a in allactors if a.get_class()==cls];assert len(boards)<=1

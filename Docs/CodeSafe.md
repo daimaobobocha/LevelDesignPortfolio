@@ -11,7 +11,7 @@
 - 白板右下方空白处的 `0000` 是独立的不规则 marker 笔画网格，纸张与笔迹合并为 `SM_WhiteboardNotesAndInkV2`，由 `NotesAndMarkerInk` 组件显示。原 `PasswordText` 组件已隐藏，仅保留旧文字记录。以后改密码需同步更新笔迹网格，不能只改隐藏的 TextRender。
 - 这是带轮子的白板道具外观，未增加玩家推拉或物理推动玩法。白板本体和支架有碰撞；摆放脚轮接地并为桌边通道留出空间。
 - 两个关卡的原白板旁新增 `Rolling Study Whiteboard - Paper Collection`，位置 `(550, 1400, 500)`，Yaw 270°，沿北墙与原白板形成转角摆放。使用独立蓝图 `/Game/Gameplay/StudyWhiteboard/BP_StudyPaperBoard`，保留四个脚轮，板面有 15 张文稿、草图和便签；`SM_WhiteboardFullPaper` 不含重复的密码提示。
-- 书房单向门 `BP_Door_OneSide_C_7` 的 `Cube` 门板采用所在关卡的墙面材质：正式关卡使用周围二楼墙面的 `M_AgedPlaster`，Graybox 使用其墙面的 `M_PrototypeGrid`。只设置该实例的门板材质，单向开门逻辑与其他门保持原样。
+- 书房单向门 `BP_Door_OneSide_C_7` 的 `Cube` 门板已恢复原来的 `M_PrototypeGrid`。需要伪装成墙面的门是一楼楼梯附近的 `BP_Door1_C_1`：正式关卡取相邻一楼墙面的 `M_AgedPlaster`，Graybox 保留与自身墙面一致的 `M_PrototypeGrid`。仅调整实例门板材质，保留门把手、位置、碰撞及交互逻辑。
 
 ## 编辑
 

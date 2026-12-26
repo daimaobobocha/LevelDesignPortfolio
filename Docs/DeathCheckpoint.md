@@ -27,3 +27,13 @@ All new runtime behavior is editable Blueprint/UMG. C++ changes are confined to 
 - Original maps and player asset backed up under `Saved/DeathCheckpoint/Backup_20261219_121154` before writing.
 
 Open either map and Play. The demo cylinder is absent. Existing damage that kills the player still opens the death screen; use the button or Enter/R to return to the starting checkpoint. No additional editor configuration is required.
+
+## Zero-key death shortcut
+
+The shared `BP_ShooterCharacter` now has a top-row `0` (`Zero`) keyboard event whose `Pressed` pin calls its existing `Die` event. It consumes this gameplay key and does not execute while paused. The existing checkpoint guard handles repeated death, death UI and Enter/R respawn. No runtime C++ or map instance changes are needed; both house maps use this player Blueprint. Numpad 0 has not been bound.
+
+Start/pause menus and the safe's paused `0000` input remain usable. The editor-only `-run=MapBlueprintAuthoring -DeathShortcut` command adds only these nodes, refuses to overwrite an unrelated Zero binding, and compiles/saves only the player Blueprint. It does not regenerate checkpoints, the death UI or the removed hazard.
+
+`Tools/DeathCheckpoint/check_death_shortcut.py` validates player-controller Zero input, two death/respawn cycles, paused UI isolation and entering/unlocking the safe with `0000`. It uses the safe's current transform so user layout edits are preserved. Reports and death-screen captures are written outside the repository under `%TEMP%/RE01_DeathShortcutCheck_*`. The original player asset backup is `%TEMP%/RE01_DeathShortcut_20261225_134448/`.
+
+Player Blueprint compilation completed with zero errors/warnings. Final PIE verification passed 27 checks per map: main report `%TEMP%/RE01_DeathShortcutCheck_dyi_s3km/report.json`, graybox report `%TEMP%/RE01_DeathShortcutCheck_gpvdu4op/report.json`.

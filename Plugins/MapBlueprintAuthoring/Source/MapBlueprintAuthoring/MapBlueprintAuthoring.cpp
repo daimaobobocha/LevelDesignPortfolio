@@ -65,6 +65,19 @@ static int32 ExportGeometry()
 
 int32 UMapBlueprintAuthoringCommandlet::Main(const FString& Params)
 {
+    if (Params.Contains(TEXT("BindEnemyFootstepAnimation"))) { extern int32 BindEnemyFootstepAnimation(); return BindEnemyFootstepAnimation(); }
+    if (Params.Contains(TEXT("EnemyFootsteps"))) { extern int32 GenerateEnemyFootsteps(); return GenerateEnemyFootsteps(); }
+    if (Params.Contains(TEXT("RefreshThreatSteps"))) { extern int32 RefreshThreatSteps(); return RefreshThreatSteps(); }
+    if (Params.Contains(TEXT("SofaDetour"))) { extern int32 GenerateSofaDetour(); return GenerateSofaDetour(); }
+    if (Params.Contains(TEXT("KitchenPatrol"))) { extern int32 GenerateKitchenPatrol(); return GenerateKitchenPatrol(); }
+    if (Params.Contains(TEXT("InspectEnemyPatrol"))) { extern int32 InspectEnemyPatrol(); return InspectEnemyPatrol(); }
+    if (Params.Contains(TEXT("ChaseDespawn"))) { extern int32 GenerateChaseDespawn(); return GenerateChaseDespawn(); }
+    if (Params.Contains(TEXT("ChaseAudio"))) { extern int32 GenerateChaseAudio(); return GenerateChaseAudio(); }
+    if (Params.Contains(TEXT("EnemyContactDeath"))) { extern int32 GenerateEnemyContactDeath(); return GenerateEnemyContactDeath(); }
+    if (Params.Contains(TEXT("ChaseTuning"))) { extern int32 GenerateChaseTuning(); return GenerateChaseTuning(); }
+    if (Params.Contains(TEXT("BathroomExitEncounter"))) { extern int32 GenerateBathroomExitEncounter(); return GenerateBathroomExitEncounter(); }
+    if (Params.Contains(TEXT("ThreatWarning"))) { extern int32 GenerateThreatWarning(); return GenerateThreatWarning(); }
+    if (Params.Contains(TEXT("DeathShortcut"))) { extern int32 GenerateDeathShortcut(); return GenerateDeathShortcut(); }
     if (Params.Contains(TEXT("NamedKeyPrompts"))) { extern int32 GenerateKeyNames(); return GenerateKeyNames(); }
     if (Params.Contains(TEXT("MapKnowledge"))) { extern int32 GenerateMapKnowledge(); return GenerateMapKnowledge(); }
     if (Params.Contains(TEXT("DoorHandleReveal"))) { extern int32 GenerateDoorHandleReveal(); return GenerateDoorHandleReveal(); }

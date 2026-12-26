@@ -1,5 +1,8 @@
 // EDITOR-ONLY authoring. All generated gameplay nodes call stock Engine/UMG APIs.
 #include "CoreMinimal.h"
+#include "Animation/AnimNotifies/AnimNotify.h"
+#include "Sound/SoundBase.h"
+#include "Sound/SoundAttenuation.h"
 #include "Kismet/KismetArrayLibrary.h"
 #include "K2Node_CallArrayFunction.h"
 #include "Kismet/KismetStringLibrary.h"
@@ -9,6 +12,7 @@
 #include "StaticMeshAttributes.h"
 #include "MeshDescription.h"
 #include "Components/SpotLightComponent.h"
+#include "Components/AudioComponent.h"
 #include "Materials/MaterialExpressionConstant.h"
 #include "Materials/MaterialExpressionVertexColor.h"
 #include "K2Node_CustomEvent.h"
@@ -411,6 +415,17 @@ static UBlueprint* InputBlueprint(UWidgetBlueprint* Widget)
 #include "GenerateElectricalBoxInteraction.inl"
 #include "GenerateSafeKeyAndToolbox.inl"
 #include "GenerateDeathCheckpoint.inl"
+#include "GenerateDeathShortcut.inl"
+#include "InspectEnemyPatrol.inl"
+#include "GenerateKitchenPatrol.inl"
+#include "GenerateChaseDespawn.inl"
+#include "GenerateSofaDetour.inl"
+#include "GenerateEnemyFootsteps.inl"
+#include "GenerateChaseAudio.inl"
+#include "GenerateEnemyContactDeath.inl"
+#include "GenerateChaseTuning.inl"
+#include "GenerateThreatWarning.inl"
+#include "GenerateBathroomExitEncounter.inl"
 }
 
 int32 FixMapProjection()
@@ -419,6 +434,19 @@ int32 FixMapProjection()
 }
 
 int32 GenerateDeathCheckpoint() { return MapAuthoring::BuildDeathCheckpoint(); }
+int32 GenerateDeathShortcut() { return MapAuthoring::BuildDeathShortcut(); }
+int32 InspectEnemyPatrol() { return MapAuthoring::InspectEnemyPatrol(); }
+int32 GenerateKitchenPatrol() { return MapAuthoring::BuildKitchenPatrol(); }
+int32 GenerateChaseDespawn() { return MapAuthoring::BuildChaseDespawn(); }
+int32 GenerateChaseAudio() { return MapAuthoring::BuildChaseAudio(); }
+int32 GenerateEnemyContactDeath() { return MapAuthoring::BuildEnemyContactDeath(); }
+int32 GenerateChaseTuning() { return MapAuthoring::BuildChaseTuning(); }
+int32 GenerateThreatWarning() { return MapAuthoring::BuildThreatWarning(); }
+int32 GenerateBathroomExitEncounter() { return MapAuthoring::BuildBathroomExitEncounter(); }
+int32 GenerateSofaDetour() { return MapAuthoring::BuildSofaDetour(); }
+int32 GenerateEnemyFootsteps() { return MapAuthoring::BuildEnemyFootsteps(); }
+int32 RefreshThreatSteps() { return MapAuthoring::BuildEnemyFootsteps(true); }
+int32 BindEnemyFootstepAnimation() { return MapAuthoring::BindEnemyFootstepAnimation(); }
 int32 GenerateGameMenus()
 {
     return MapAuthoring::GenerateMenus();
