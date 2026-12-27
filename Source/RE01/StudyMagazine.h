@@ -7,6 +7,7 @@
 class SWidget;
 class UTexture2D;
 class UBoxComponent;
+class UTextRenderComponent;
 struct FSlateBrush;
 
 UCLASS()
@@ -34,6 +35,8 @@ public:
 private:
     UPROPERTY()
     TObjectPtr<UBoxComponent> Target;
+    UPROPERTY(VisibleAnywhere, Category="Magazine")
+    TObjectPtr<UTextRenderComponent> ReadPrompt;
     UPROPERTY(Transient)
     TObjectPtr<UInputComponent> ReaderInput;
     TSharedPtr<SWidget> Overlay;

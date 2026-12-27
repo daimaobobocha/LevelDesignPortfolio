@@ -1,5 +1,7 @@
 #include "StudyMagazine.h"
 #include "Components/BoxComponent.h"
+#include "Components/TextRenderComponent.h"
+#include "Materials/MaterialInterface.h"
 #include "Components/InputComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Engine/GameViewportClient.h"
@@ -43,6 +45,19 @@ AStudyMagazine::AStudyMagazine()
     Target->SetCollisionEnabled(ECollisionEnabled::QueryOnly);
     Target->SetCollisionResponseToAllChannels(ECR_Ignore);
     Target->SetCollisionResponseToChannel(ECC_Visibility,ECR_Block);
+
+    static ConstructorHelpers::FObjectFinder<UMaterialInterface> PromptMaterial(
+        TEXT("/Game/UI/Prompt/M_DoorPromptText.M_DoorPromptText"));
+    ReadPrompt = CreateDefaultSubobject<UTextRenderComponent>(TEXT("ReadPrompt"));
+    ReadPrompt->SetupAttachment(RootComponent);
+    ReadPrompt->SetRelativeLocation(FVector(-9,-14,14));
+    ReadPrompt->SetText(FText::FromString(TEXT("press E")));
+    ReadPrompt->SetWorldSize(4.f);
+    ReadPrompt->SetHorizontalAlignment(EHTA_Center);
+    ReadPrompt->SetVerticalAlignment(EVRTA_TextCenter);
+    ReadPrompt->SetTextMaterial(PromptMaterial.Object);
+    ReadPrompt->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+    ReadPrompt->SetVisibility(false);
 }
 
 void AStudyMagazine::BeginPlay()
@@ -72,7 +87,16 @@ bool AStudyMagazine::CanRead(APlayerController* PC) const
 void AStudyMagazine::Tick(float DeltaSeconds)
 {
     Super::Tick(DeltaSeconds);
-    if (!bReading) SetFocus(CanRead(GetWorld()->GetFirstPlayerController()));
+    if (bReading) return;
+    auto* PC = GetWorld()->GetFirstPlayerController();
+    SetFocus(CanRead(PC));
+    if (bFocused)
+    {
+        FVector Eye;
+        FRotator View;
+        PC->GetPlayerViewPoint(Eye,View);
+        ReadPrompt->SetWorldRotation((Eye-ReadPrompt->GetComponentLocation()).Rotation());
+    }
 }
 
 void AStudyMagazine::RemoveOverlay()
@@ -87,23 +111,16 @@ void AStudyMagazine::SetFocus(bool bShow)
 {
     if (bShow==bFocused) return;
     bFocused=bShow;
+    ReadPrompt->SetVisibility(bShow);
     auto* PC=GetWorld()->GetFirstPlayerController();
     if (!bShow)
     {
         DisableInput(PC);
-        RemoveOverlay();
         return;
     }
     const bool bFirst=!InputComponent;
     EnableInput(PC);
     if (bFirst) InputComponent->BindKey(EKeys::E,IE_Pressed,this,&AStudyMagazine::Read);
-    Overlay = SNew(SOverlay).Visibility(EVisibility::HitTestInvisible)
-        +SOverlay::Slot().HAlign(HAlign_Center).VAlign(VAlign_Center).Padding(0,104,0,0)
-        [SNew(SBorder).BorderImage(FCoreStyle::Get().GetBrush("WhiteBrush"))
-            .BorderBackgroundColor(FLinearColor(0,0,0,.82)).Padding(FMargin(14,4))
-            [SNew(STextBlock).Text(FText::FromString(TEXT("press e")))
-                .Font(FCoreStyle::GetDefaultFontStyle("Bold",16)).ColorAndOpacity(FLinearColor::White)]];
-    GetWorld()->GetGameViewport()->AddViewportWidgetContent(Overlay.ToSharedRef(),100);
 }
 
 void AStudyMagazine::Read()
