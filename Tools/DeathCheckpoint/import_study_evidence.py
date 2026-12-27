@@ -1,4 +1,4 @@
-"""Import two 3x3 evidence sheets with -MapsPNG=... -DocsPNG=... before rebuilding both boards."""
+"""Import two 3x3 evidence sheets or use -BlurEvidenceOnly on the existing textures."""
 from pathlib import Path
 import unreal as u
 
@@ -41,6 +41,16 @@ def surface(name, tex=None):
     if tex:
         img = node(u.MaterialExpressionTextureSample, -740, 0)
         img.set_editor_property('texture', tex)
+        # Inset each of the 3x3 atlas cells to avoid filtering across paper edges.
+        uv = node(u.MaterialExpressionTextureCoordinate, -1610, 0)
+        inset = node(u.MaterialExpressionCustom, -1190, 0)
+        pin = u.CustomInput()
+        pin.set_editor_property('input_name', 'SheetUV')
+        inset.set_editor_property('inputs', [pin])
+        inset.set_editor_property('output_type', u.CustomMaterialOutputType.CMOT_FLOAT2)
+        inset.set_editor_property('code', 'float2 cell = SheetUV * 3.0; return (floor(cell) + clamp(frac(cell), 0.042, 0.958)) / 3.0;')
+        assert lib.connect_material_expressions(uv, '', inset, 'SheetUV')
+        assert lib.connect_material_expressions(inset, '', img, 'UVs')
     for i, prop in enumerate([p.MP_BASE_COLOR, p.MP_EMISSIVE_COLOR]):
         if tex:
             value = node(u.MaterialExpressionMultiply, -320, -100 + 200*i)
@@ -59,6 +69,18 @@ def surface(name, tex=None):
     u.log('CHESS saved ' + name)
 
 
-surface('M_EvidencePhotos', import_sheet('T_EvidencePhotos', '-MapsPNG'))
-surface('M_EvidenceFiles', import_sheet('T_EvidenceFiles', '-DocsPNG'))
-surface('M_EvidenceThread')
+existing = '-BlurEvidenceOnly' in u.SystemLibrary.get_command_line()
+for kind, flag in [('Photos', '-MapsPNG'), ('Files', '-DocsPNG')]:
+    name = 'T_Evidence' + kind
+    texture = asset.load_asset(folder + '/' + name) if existing else import_sheet(name, flag)
+    assert texture, name
+    # Downsample only the built texture, preserving the full-resolution source.
+    # Each photo or document gets 12x12 filtered texels. Chess is a separate asset.
+    texture.set_editor_property('power_of_two_mode', u.TexturePowerOfTwoSetting.RESIZE_TO_SPECIFIC_RESOLUTION)
+    texture.set_editor_property('resize_during_build_x', 36)
+    texture.set_editor_property('resize_during_build_y', 36)
+    texture.set_editor_property('filter', u.TextureFilter.TF_BILINEAR)
+    assert asset.save_loaded_asset(texture, False)
+    surface('M_Evidence' + kind, texture)
+if not existing:
+    surface('M_EvidenceThread')

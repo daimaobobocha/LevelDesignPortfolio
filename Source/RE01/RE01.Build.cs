@@ -6,6 +6,7 @@ public class RE01 : ModuleRules
     {
         PCHUsage = PCHUsageMode.UseExplicitOrSharedPCHs;
         PrivateIncludePaths.Add(ModuleDirectory);
+        PrivateDependencyModuleNames.AddRange(new[] { "Slate", "SlateCore" });
         PublicDependencyModuleNames.AddRange(new[] { "Core", "CoreUObject", "Engine", "InputCore" });
     }
 }

@@ -1,4 +1,4 @@
-"""PIE with real E / F input. Pass -FuseGraybox for graybox and -PanelFirst to reverse order."""
+"""PIE with real E / F input. Pass -FuseGraybox for graybox and -PanelFirst to reverse order. Add -Magazine for the reading interaction."""
 import unreal as u,time,traceback
 from pathlib import Path
 import tempfile
@@ -127,6 +127,46 @@ def verify(world,p):
     yield from study('lit')
     assert all(c.is_visible() for c in upstairs) and floor1()==original
     assert p.get_component_by_class(u.DarkAreaFlashlightComponent).get_editor_property('active_box_count')==0
+    if '-Magazine' in u.SystemLibrary.get_command_line():
+        mag,=[a for a in actors if isinstance(a,u.StudyMagazine)]
+        def reader_frames(n):
+            for _ in range(n):yield
+        def tap(k):
+            u.MenuValidationLibrary.set_player_key(pc,k,True)
+            yield from reader_frames(3)
+            u.MenuValidationLibrary.set_player_key(pc,k,False)
+            yield from reader_frames(4)
+        target=mag.get_actor_location()+u.Vector(0,0,.7)
+        yield from move(258,1210,598.15)
+        yield from aim(target)
+        assert not mag.get_editor_property('bFocused')
+        yield from move(439,1072,598.15)
+        motion=p.get_component_by_class(u.CharacterMovementComponent)
+        motion.set_movement_mode(u.MovementMode.MOVE_WALKING)
+        yield from wait(.6)
+        assert abs(p.get_actor_location().z-598)<3
+        yield from aim(target+u.Vector(0,60,0))
+        yield from tap('E')
+        assert not mag.get_editor_property('bReading')
+        yield from aim(target)
+        yield from wait(.55)
+        capture('focus')
+        assert mag.get_editor_property('bFocused')
+        for k in ['E','Escape']:
+            yield from tap('E')
+            capture('rules')
+            assert mag.get_editor_property('bReading') and u.GameplayStatics.is_game_paused(world)
+            yield from tap(k)
+            assert not mag.get_editor_property('bReading') and not u.GameplayStatics.is_game_paused(world)
+            yield from wait(.4)
+        yield from aim(target+u.Vector(0,-55,0))
+        assert not mag.get_editor_property('bFocused')
+        motion.disable_movement()
+        yield from move(461,1057,598.15)
+        yield from aim(target)
+        yield from wait(.4)
+        capture('cover')
+        u.log('READ_PASS '+level)
     yield from move(590,1072,598.15)
     yield from aim(u.MathLibrary.transform_location(computer.get_actor_transform(),u.Vector(0,20.7,24.5)))
     yield from press('E')
@@ -216,7 +256,7 @@ def end():
 def tick(dt):
     global task
     try:
-        assert time.monotonic()-start<70
+        assert time.monotonic()-start<(180 if "-Magazine" in u.SystemLibrary.get_command_line() else 70)
         if task is None:
             world=u.get_editor_subsystem(u.UnrealEditorSubsystem).get_game_world()
             p=u.GameplayStatics.get_player_character(world,0) if world else None

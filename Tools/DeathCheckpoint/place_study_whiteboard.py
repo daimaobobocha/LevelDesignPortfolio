@@ -13,10 +13,10 @@ for name in ['LVL_LevelBuild','LVL_LevelBuild_Graybox']:
     assert editor.load_level('/Game/'+name)
     before=snapshot()
     boards=[a for a in actors.get_all_level_actors() if a.get_class()==cls];assert len(boards)<=1
-    board=boards[0] if boards else actors.spawn_actor_from_class(cls,unreal.Vector(730,1280,500),unreal.Rotator(pitch=0,yaw=200,roll=0))
+    board=boards[0] if boards else actors.spawn_actor_from_class(cls,unreal.Vector(722,1250,500),unreal.Rotator(pitch=0,yaw=188,roll=0))
     assert board
-    board.set_actor_location(unreal.Vector(730,1280,500),False,True)
-    board.set_actor_rotation(unreal.Rotator(pitch=0,yaw=200,roll=0),False)
+    board.set_actor_location(unreal.Vector(722,1250,500),False,True)
+    board.set_actor_rotation(unreal.Rotator(pitch=0,yaw=188,roll=0),False)
     board.set_actor_label('Rolling Study Whiteboard - Chess Clue')
     board.set_folder_path('Gameplay/Code Safe')
     board.set_editor_property('tags',['StudyPasswordClue'])

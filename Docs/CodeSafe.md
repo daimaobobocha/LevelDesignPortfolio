@@ -7,10 +7,9 @@
 - 正确密码打开箱门，关闭界面并恢复操作；本次游戏内保持打开。箱内放置车库钥匙，准心对准、1.5 米内按 E 拾取；开箱不会自动获得钥匙。未接入跨游戏存档。
 - 车库钥匙仍为原 Actor `BP_Key_C_1`、`KeyIndex=2`，附着在保险箱上，金属钥匙网格位于箱内底板上方 `(1890, 410, 309.8)`。`bRequiresSafeUnlock=true`，`RequiredSafe` 指向该关卡的保险箱；保险箱未解锁或引用无效时，钥匙不显示拾取提示，也不能通过 E 提前拾取。其他钥匙默认不要求保险箱。
 - 原车库钥匙柜面位置放置红色手提工具箱 `/Game/Props/Toolbox/BP_Toolbox`，两个关卡均为 `(1720, 1350, 300.1)`。工具箱带提手、锁扣、金属铰链和橡胶脚，目前为装饰道具。
-- 二楼放钥匙的书房使用带脚轮的落地大白板：两个关卡均在 `(730, 1280, 500)` 放置 `Rolling Study Whiteboard - Handwritten 0000`，Yaw 为 200°（相对墙面斜放 20°），停放在钥匙桌旁。共享资源 `/Game/Gameplay/StudyWhiteboard/BP_StudyWhiteboard`，约 1.84 米宽、2.1 米高，四个脚轮、金属支架、笔托、板擦，贴有八张错落的纸张和便签。
-- 白板右下方空白处的 `0000` 是独立的不规则 marker 笔画网格，纸张与笔迹合并为 `SM_WhiteboardNotesAndInkV2`，由 `NotesAndMarkerInk` 组件显示。原 `PasswordText` 组件已隐藏，仅保留旧文字记录。以后改密码需同步更新笔迹网格，不能只改隐藏的 TextRender。
-- 这是带轮子的白板道具外观，未增加玩家推拉或物理推动玩法。白板本体和支架有碰撞；摆放脚轮接地并为桌边通道留出空间。
-- 两个关卡的原白板旁新增 `Rolling Study Whiteboard - Paper Collection`，位置 `(550, 1400, 500)`，Yaw 270°，沿北墙与原白板形成转角摆放。使用独立蓝图 `/Game/Gameplay/StudyWhiteboard/BP_StudyPaperBoard`，保留四个脚轮，板面有 15 张文稿、草图和便签；`SM_WhiteboardFullPaper` 不含重复的密码提示。
+- 两张图的书房白板后方沿墙摆放六组 264 cm 高的书架，北墙四组、东墙两组，使用共享网格 `/Game/Props/StudyShelf/SM_StudyShelf`。北墙的一扇封板窗保留在书架后。用完整编辑器执行 `Tools/StudyShelf/place.py` 并附加 `-ExistingShelf` 可复用已有网格。
+- 棋题白板 `BP_StudyWhiteboard` 位于 `(722, 1250, 500)`，Yaw 188°。储藏室钥匙及两条胶带随白板移动。棋图和上一步棋保留清晰显示，其他纸面线索模糊处理。
+- 证据白板 `BP_StudyPaperBoard` 位于 `(520, 1364, 500)`，Yaw 270°。两块白板的脚轮接地，玩家无法推拉白板。
 - 书房单向门 `BP_Door_OneSide_C_7` 的 `Cube` 门板已恢复原来的 `M_PrototypeGrid`。需要伪装成墙面的门是一楼楼梯附近的 `BP_Door1_C_1`：正式关卡取相邻一楼墙面的 `M_AgedPlaster`，Graybox 保留与自身墙面一致的 `M_PrototypeGrid`。仅调整实例门板材质，保留门把手、位置、碰撞及交互逻辑。
 
 ## 编辑

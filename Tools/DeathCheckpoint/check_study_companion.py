@@ -44,7 +44,7 @@ def tick(dt):
             original=[a for a in actors if a.get_class().get_name()=='BP_StudyWhiteboard_C']
             companion=[a for a in actors if a.get_class().get_name()=='BP_StudyPaperBoard_C']
             check('Exactly one original and one new whiteboard',len(original)==len(companion)==1)
-            check('Original board has no password and keeps diagonal placement',not str(original[0].get_component_by_class(unreal.TextRenderComponent).text) and (original[0].get_actor_location()-unreal.Vector(730,1280,500)).length()<.1 and original[0].get_actor_forward_vector().y<-.3)
+            check('Original board has no password and keeps diagonal placement',not str(original[0].get_component_by_class(unreal.TextRenderComponent).text) and (original[0].get_actor_location()-unreal.Vector(722,1250,500)).length()<.1 and original[0].get_actor_forward_vector().y<-.13)
             check('Chess print is visible',any(p.static_mesh and p.static_mesh.get_name()=='SM_WhiteboardChessNotes' and p.is_visible() for p in original[0].get_components_by_class(unreal.StaticMeshComponent)))
             check('Paper board has no duplicate password',not str(companion[0].get_component_by_class(unreal.TextRenderComponent).text))
             for board in original+companion:
@@ -60,7 +60,7 @@ def tick(dt):
             unreal.SystemLibrary.execute_console_command(world,'DisableAllScreenMessages');step(1)
         elif s==1:aim(unreal.Vector(640,1330,650));step(2,2)
         elif s==2:capture('both_whiteboards');teleport(680,1100);step(3)
-        elif s==3:aim(unreal.Vector(550,1400,655));step(4,1.5)
+        elif s==3:aim(unreal.Vector(520,1364,655));step(4,1.5)
         elif s==4:capture('paper_board');teleport(560,1046);step(5)
         elif s==5:aim(unreal.Vector(818,1046,640));step(6,1.5)
         elif s==6:capture('wall_material_door');teleport(723,1046);step(7)
@@ -73,10 +73,10 @@ def tick(dt):
         elif s==12:
             check('Single-sided door still opens from allowed side',opened())
             state['movement'].set_movement_mode(unreal.MovementMode.MOVE_WALKING)
-            route=[(650,1046),(680,1280),(650,1320),(680,1280),(680,1100)]
+            route=[(650,1046),(664,1240),(665,1280),(664,1240),(680,1100)]
             # Use the key's saved location: the art map can have a user-placed
             # wall/board key, whereas the Graybox still uses the tabletop position.
-            route += [(680,1280)] if state['key_actor'].get_actor_location().x>650 else [(370,1100),(370,1190)]
+            route += [(664,1240)] if state['key_actor'].get_actor_location().x>650 else [(370,1100),(370,1190)]
             state.update(route=route,waypoint=0,walk_start=now);step(13,0)
         elif s==13:
             if now-state['walk_start']>25:raise RuntimeError('Study route blocked at '+str(player.get_actor_location().to_tuple()))

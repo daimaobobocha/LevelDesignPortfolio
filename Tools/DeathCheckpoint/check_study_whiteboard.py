@@ -35,7 +35,7 @@ def tick(dt):
             notes=next(c for c in parts if c.get_name()=='NotesAndMarkerInk')
             assert notes.static_mesh.get_name()=='SM_WhiteboardChessNotes' and notes.get_material(6).get_name()=='M_ChessClue'
             forward=notes.get_forward_vector()
-            assert forward.x<-.9 and forward.y<-.3
+            assert forward.x<-.9 and forward.y<-.13
             assert len([a for a in actors if a.get_class().get_name()=='BP_Key_C'])==2
             state.update(player=player,board=board,pc=unreal.GameplayStatics.get_player_controller(world,0),camera=unreal.GameplayStatics.get_player_camera_manager(world,0))
             player.get_component_by_class(unreal.CharacterMovementComponent).disable_movement()
@@ -49,7 +49,7 @@ def tick(dt):
             capture('whiteboard_close')
             player.set_actor_location(unreal.Vector(680,1100,598.15),False,True)
             player.get_component_by_class(unreal.CharacterMovementComponent).set_movement_mode(unreal.MovementMode.MOVE_WALKING)
-            state.update(walk_start=time.monotonic(),waypoint=0,route=[(680,1280),(650,1320),(680,1280),(680,1100)]);step(5,0)
+            state.update(walk_start=time.monotonic(),waypoint=0,route=[(664,1240),(665,1280),(664,1240),(680,1100)]);step(5,0)
         elif s==5:
             if time.monotonic()-state['walk_start']>15:raise RuntimeError('Table-side aisle blocked at '+str(player.get_actor_location().to_tuple()))
             target=state['route'][state['waypoint']];pos=player.get_actor_location()

@@ -22,8 +22,8 @@ for name in ['LVL_LevelBuild','LVL_LevelBuild_Graybox']:
     assert material
     panel.set_material(0,material)
     boards=[a for a in allactors if a.get_class()==cls];assert len(boards)<=1
-    board=boards[0] if boards else actors.spawn_actor_from_class(cls,unreal.Vector(550,1400,500),unreal.Rotator(pitch=0,yaw=270,roll=0))
-    board.set_actor_location(unreal.Vector(550,1400,500),False,True)
+    board=boards[0] if boards else actors.spawn_actor_from_class(cls,unreal.Vector(520,1364,500),unreal.Rotator(pitch=0,yaw=270,roll=0))
+    board.set_actor_location(unreal.Vector(520,1364,500),False,True)
     board.set_actor_rotation(unreal.Rotator(pitch=0,yaw=270,roll=0),False)
     board.set_actor_label('Rolling Study Whiteboard - Paper Collection')
     board.set_folder_path('Gameplay/Code Safe');board.set_editor_property('tags',['StudyPaperBoard'])
