@@ -28,11 +28,13 @@ def tick(dt):
             menu=next(a for a in actors if a.get_class().get_name()=='BP_MenuInput_C')
             unreal.MenuValidationLibrary.dispatch_widget_key(menu.get_editor_property('MenuWidget'),'Enter')
             boards=[a for a in actors if a.get_class().get_name()=='BP_StudyWhiteboard_C'];assert len(boards)==1
-            board=boards[0];text=board.get_component_by_class(unreal.TextRenderComponent);assert str(text.text)=='0000'
+            board=boards[0];text=board.get_component_by_class(unreal.TextRenderComponent);assert not str(text.text)
             assert not text.is_visible()
             parts=board.get_components_by_class(unreal.StaticMeshComponent)
             assert sum(c.get_name().startswith('CasterWheel') for c in parts)==4
-            forward=next(c for c in parts if c.get_name()=='NotesAndMarkerInk').get_forward_vector()
+            notes=next(c for c in parts if c.get_name()=='NotesAndMarkerInk')
+            assert notes.static_mesh.get_name()=='SM_WhiteboardChessNotes' and notes.get_material(6).get_name()=='M_ChessClue'
+            forward=notes.get_forward_vector()
             assert forward.x<-.9 and forward.y<-.3
             assert len([a for a in actors if a.get_class().get_name()=='BP_Key_C'])==2
             state.update(player=player,board=board,pc=unreal.GameplayStatics.get_player_controller(world,0),camera=unreal.GameplayStatics.get_player_camera_manager(world,0))

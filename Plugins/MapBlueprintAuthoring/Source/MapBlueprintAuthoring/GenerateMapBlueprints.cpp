@@ -1,5 +1,6 @@
 // EDITOR-ONLY authoring. All generated gameplay nodes call stock Engine/UMG APIs.
 #include "CoreMinimal.h"
+#include "Brushes/SlateColorBrush.h"
 #include "Animation/AnimNotifies/AnimNotify.h"
 #include "Sound/SoundBase.h"
 #include "Sound/SoundAttenuation.h"
@@ -22,6 +23,8 @@
 #include "Materials/Material.h"
 #include "Materials/MaterialExpressionConstant3Vector.h"
 #include "Camera/PlayerCameraManager.h"
+#include "Camera/CameraComponent.h"
+#include "Components/BoxComponent.h"
 #include "K2Node_Self.h"
 #include "AssetRegistry/AssetRegistryModule.h"
 #include "Blueprint/WidgetTree.h"
@@ -414,6 +417,7 @@ static UBlueprint* InputBlueprint(UWidgetBlueprint* Widget)
 #include "GenerateElectricalBox.inl"
 #include "GenerateElectricalBoxInteraction.inl"
 #include "GenerateSafeKeyAndToolbox.inl"
+#include "GenerateToolboxInteraction.inl"
 #include "GenerateDeathCheckpoint.inl"
 #include "GenerateDeathShortcut.inl"
 #include "InspectEnemyPatrol.inl"
@@ -426,7 +430,15 @@ static UBlueprint* InputBlueprint(UWidgetBlueprint* Widget)
 #include "GenerateChaseTuning.inl"
 #include "GenerateThreatWarning.inl"
 #include "GenerateBathroomExitEncounter.inl"
+#include "GenerateCurtainPrompt.inl"
+#include "GenerateStudyComputer.inl"
+#include "GenerateFusePower.inl"
+#include "GenerateStudyLogin.inl"
 }
+
+int32 GenerateFusePower() { return MapAuthoring::BuildFusePower(); }
+int32 GenerateStudyLogin() { return MapAuthoring::BuildStudyLogin(); }
+int32 GenerateStudyComputerInteraction() { return MapAuthoring::BuildStudyComputerInteraction(); }
 
 int32 FixMapProjection()
 {
@@ -443,6 +455,7 @@ int32 GenerateEnemyContactDeath() { return MapAuthoring::BuildEnemyContactDeath(
 int32 GenerateChaseTuning() { return MapAuthoring::BuildChaseTuning(); }
 int32 GenerateThreatWarning() { return MapAuthoring::BuildThreatWarning(); }
 int32 GenerateBathroomExitEncounter() { return MapAuthoring::BuildBathroomExitEncounter(); }
+int32 GenerateCurtainPrompt() { return MapAuthoring::BuildCurtainPrompt(); }
 int32 GenerateSofaDetour() { return MapAuthoring::BuildSofaDetour(); }
 int32 GenerateEnemyFootsteps() { return MapAuthoring::BuildEnemyFootsteps(); }
 int32 RefreshThreatSteps() { return MapAuthoring::BuildEnemyFootsteps(true); }
@@ -471,6 +484,7 @@ int32 GenerateStudyCompanion() { return MapAuthoring::GenerateStudyCompanion(); 
 int32 GenerateElectricalBox() { return MapAuthoring::GenerateElectricalBox(); }
 int32 GenerateElectricalBoxInteraction() { return MapAuthoring::GenerateElectricalBoxInteraction(); }
 int32 GenerateSafeKeyAndToolbox() { return MapAuthoring::GenerateSafeKeyAndToolbox(); }
+int32 GenerateToolboxInteraction() { return MapAuthoring::GenerateToolboxInteraction(); }
 
 int32 GenerateExploredMap()
 {

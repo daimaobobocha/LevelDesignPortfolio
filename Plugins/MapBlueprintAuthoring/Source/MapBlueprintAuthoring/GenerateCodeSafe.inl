@@ -28,13 +28,13 @@ static UK2Node_CallFunction* SafeWidgetText(FGraph& B,const TCHAR* Name,const TC
 {
     auto* Ref=B.Get(Name,X,Y+180);auto* Set=B.Call(UTextBlock::StaticClass(),TEXT("SetText"),X,Y);Wire(Ref,Name,Set,TEXT("self"));Pin(Set,TEXT("InText"))->DefaultTextValue=FText::FromString(Value);Link(Start,Pin(Set,TEXT("execute")));return Set;
 }
-static void SafeFocusGraph(UBlueprint* BP,UEdGraph* G,const TCHAR* CompletedVariable=TEXT("bUnlocked"))
+static void SafeFocusGraph(UBlueprint* BP,UEdGraph* G,const TCHAR* CompletedVariable=TEXT("bUnlocked"),const TCHAR* Range=TEXT("200"),const TCHAR* PromptName=TEXT("InteractionText"))
 {
     FGraph B{BP,G};auto* Camera=B.Call(UGameplayStatics::StaticClass(),TEXT("GetPlayerCameraManager"),0,300);
     auto* Loc=B.Call(APlayerCameraManager::StaticClass(),TEXT("GetCameraLocation"),250,250);auto* Rot=B.Call(APlayerCameraManager::StaticClass(),TEXT("GetCameraRotation"),250,500);
     Wire(Camera,TEXT("ReturnValue"),Loc,TEXT("self"));Wire(Camera,TEXT("ReturnValue"),Rot,TEXT("self"));
     auto* Forward=B.Call(UKismetMathLibrary::StaticClass(),TEXT("GetForwardVector"),500,500);Wire(Rot,TEXT("ReturnValue"),Forward,TEXT("InRot"));
-    auto* Length=B.Call(UKismetMathLibrary::StaticClass(),TEXT("Multiply_VectorFloat"),750,500);Wire(Forward,TEXT("ReturnValue"),Length,TEXT("A"));Value(Length,TEXT("B"),TEXT("200"));
+    auto* Length=B.Call(UKismetMathLibrary::StaticClass(),TEXT("Multiply_VectorFloat"),750,500);Wire(Forward,TEXT("ReturnValue"),Length,TEXT("A"));Value(Length,TEXT("B"),Range);
     auto* End=B.Call(UKismetMathLibrary::StaticClass(),TEXT("Add_VectorVector"),1000,400);Wire(Loc,TEXT("ReturnValue"),End,TEXT("A"));Wire(Length,TEXT("ReturnValue"),End,TEXT("B"));
     auto* Player=B.Call(UGameplayStatics::StaticClass(),TEXT("GetPlayerCharacter"),500,800);auto* Ignore=B.Add<UK2Node_MakeArray>(750,800);Ignore->AllocateDefaultPins();Wire(Player,TEXT("ReturnValue"),Ignore,TEXT("[0]"));
     auto* Trace=B.Call(UKismetSystemLibrary::StaticClass(),TEXT("LineTraceSingle"),1250,0);Exec(B.Entry(),Trace);Wire(Loc,TEXT("ReturnValue"),Trace,TEXT("Start"));Wire(End,TEXT("ReturnValue"),Trace,TEXT("End"));Wire(Ignore,TEXT("Array"),Trace,TEXT("ActorsToIgnore"));Value(Trace,TEXT("bIgnoreSelf"),TEXT("false"));Value(Trace,TEXT("TraceChannel"),TEXT("TraceTypeQuery1"));
@@ -42,7 +42,7 @@ static void SafeFocusGraph(UBlueprint* BP,UEdGraph* G,const TCHAR* CompletedVari
     auto* Self=B.Add<UK2Node_Self>(1500,800);Self->AllocateDefaultPins();auto* Eq=B.Call(UKismetMathLibrary::StaticClass(),TEXT("EqualEqual_ObjectObject"),1750,400);Wire(Hit,TEXT("HitActor"),Eq,TEXT("A"));Wire(Self,TEXT("self"),Eq,TEXT("B"));
     auto* Unlocked=B.Get(CompletedVariable,1750,700);auto* Not=B.Call(UKismetMathLibrary::StaticClass(),TEXT("Not_PreBool"),2000,700);Wire(Unlocked,CompletedVariable,Not,TEXT("A"));auto* And=B.Call(UKismetMathLibrary::StaticClass(),TEXT("BooleanAND"),2250,400);Wire(Eq,TEXT("ReturnValue"),And,TEXT("A"));Wire(Not,TEXT("ReturnValue"),And,TEXT("B"));
     auto* Set=B.Set(TEXT("bFocused"),2500,0);Exec(Trace,Set);Wire(And,TEXT("ReturnValue"),Set,TEXT("bFocused"));
-    auto* Text=B.Get(TEXT("InteractionText"),2500,700);auto* Show=B.Call(USceneComponent::StaticClass(),TEXT("SetVisibility"),2750,0);Exec(Set,Show);Wire(Text,TEXT("InteractionText"),Show,TEXT("self"));Wire(Set,TEXT("Output_Get"),Show,TEXT("bNewVisibility"));
+    auto* Text=B.Get(PromptName,2500,700);auto* Show=B.Call(USceneComponent::StaticClass(),TEXT("SetVisibility"),2750,0);Exec(Set,Show);Wire(Text,PromptName,Show,TEXT("self"));Wire(Set,TEXT("Output_Get"),Show,TEXT("bNewVisibility"));
     auto* Gate=B.Branch(3000,0);Exec(Show,Gate);Wire(Set,TEXT("Output_Get"),Gate,TEXT("Condition"));auto* PC=B.Call(UGameplayStatics::StaticClass(),TEXT("GetPlayerController"),3000,650);
     for(int I=0;I<2;++I){auto* Input=B.Call(AActor::StaticClass(),I==0?TEXT("EnableInput"):TEXT("DisableInput"),3250,I*300);Wire(Gate,I==0?TEXT("then"):TEXT("else"),Input,TEXT("execute"));Wire(PC,TEXT("ReturnValue"),Input,TEXT("PlayerController"));}
 }

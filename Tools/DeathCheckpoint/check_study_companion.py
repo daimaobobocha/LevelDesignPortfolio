@@ -44,7 +44,8 @@ def tick(dt):
             original=[a for a in actors if a.get_class().get_name()=='BP_StudyWhiteboard_C']
             companion=[a for a in actors if a.get_class().get_name()=='BP_StudyPaperBoard_C']
             check('Exactly one original and one new whiteboard',len(original)==len(companion)==1)
-            check('Original password and diagonal placement preserved',str(original[0].get_component_by_class(unreal.TextRenderComponent).text)=='0000' and (original[0].get_actor_location()-unreal.Vector(730,1280,500)).length()<.1 and original[0].get_actor_forward_vector().y<-.3)
+            check('Original board has no password and keeps diagonal placement',not str(original[0].get_component_by_class(unreal.TextRenderComponent).text) and (original[0].get_actor_location()-unreal.Vector(730,1280,500)).length()<.1 and original[0].get_actor_forward_vector().y<-.3)
+            check('Chess print is visible',any(p.static_mesh and p.static_mesh.get_name()=='SM_WhiteboardChessNotes' and p.is_visible() for p in original[0].get_components_by_class(unreal.StaticMeshComponent)))
             check('Paper board has no duplicate password',not str(companion[0].get_component_by_class(unreal.TextRenderComponent).text))
             for board in original+companion:
                 parts=board.get_components_by_class(unreal.StaticMeshComponent)

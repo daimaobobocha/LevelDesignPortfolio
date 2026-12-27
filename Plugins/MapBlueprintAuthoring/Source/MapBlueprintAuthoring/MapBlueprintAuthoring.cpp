@@ -65,6 +65,7 @@ static int32 ExportGeometry()
 
 int32 UMapBlueprintAuthoringCommandlet::Main(const FString& Params)
 {
+    if (Params.Contains(TEXT("StudyComputerInteraction"))) { extern int32 GenerateStudyComputerInteraction(); return GenerateStudyComputerInteraction(); }
     if (Params.Contains(TEXT("BindEnemyFootstepAnimation"))) { extern int32 BindEnemyFootstepAnimation(); return BindEnemyFootstepAnimation(); }
     if (Params.Contains(TEXT("EnemyFootsteps"))) { extern int32 GenerateEnemyFootsteps(); return GenerateEnemyFootsteps(); }
     if (Params.Contains(TEXT("RefreshThreatSteps"))) { extern int32 RefreshThreatSteps(); return RefreshThreatSteps(); }
@@ -75,12 +76,16 @@ int32 UMapBlueprintAuthoringCommandlet::Main(const FString& Params)
     if (Params.Contains(TEXT("ChaseAudio"))) { extern int32 GenerateChaseAudio(); return GenerateChaseAudio(); }
     if (Params.Contains(TEXT("EnemyContactDeath"))) { extern int32 GenerateEnemyContactDeath(); return GenerateEnemyContactDeath(); }
     if (Params.Contains(TEXT("ChaseTuning"))) { extern int32 GenerateChaseTuning(); return GenerateChaseTuning(); }
+    if (Params.Contains(TEXT("CurtainPrompt"))) { extern int32 GenerateCurtainPrompt(); return GenerateCurtainPrompt(); }
     if (Params.Contains(TEXT("BathroomExitEncounter"))) { extern int32 GenerateBathroomExitEncounter(); return GenerateBathroomExitEncounter(); }
     if (Params.Contains(TEXT("ThreatWarning"))) { extern int32 GenerateThreatWarning(); return GenerateThreatWarning(); }
     if (Params.Contains(TEXT("DeathShortcut"))) { extern int32 GenerateDeathShortcut(); return GenerateDeathShortcut(); }
     if (Params.Contains(TEXT("NamedKeyPrompts"))) { extern int32 GenerateKeyNames(); return GenerateKeyNames(); }
     if (Params.Contains(TEXT("MapKnowledge"))) { extern int32 GenerateMapKnowledge(); return GenerateMapKnowledge(); }
     if (Params.Contains(TEXT("DoorHandleReveal"))) { extern int32 GenerateDoorHandleReveal(); return GenerateDoorHandleReveal(); }
+    if (Params.Contains(TEXT("FusePower"))) { extern int32 GenerateFusePower(); return GenerateFusePower(); }
+    if (Params.Contains(TEXT("StudyLogin"))) { extern int32 GenerateStudyLogin(); return GenerateStudyLogin(); }
+    if (Params.Contains(TEXT("ToolboxInteraction"))) { extern int32 GenerateToolboxInteraction(); return GenerateToolboxInteraction(); }
     if (Params.Contains(TEXT("SafeKeyAndToolbox"))) { extern int32 GenerateSafeKeyAndToolbox(); return GenerateSafeKeyAndToolbox(); }
     if (Params.Contains(TEXT("ElectricalBoxInteraction"))) { extern int32 GenerateElectricalBoxInteraction(); return GenerateElectricalBoxInteraction(); }
     if (Params.Contains(TEXT("ElectricalBox"))) { extern int32 GenerateElectricalBox(); return GenerateElectricalBox(); }

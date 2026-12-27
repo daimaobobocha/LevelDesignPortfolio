@@ -1,15 +1,16 @@
-"""Exercise the fixed corner with real character movement in disposable PIE."""
+"""Check upstairs lights and room coverage, then walk the corridor seams in PIE."""
 import unreal, time, json, traceback, tempfile
 from pathlib import Path
 root=Path(unreal.Paths.convert_relative_path_to_full(unreal.Paths.project_dir()))
 gray='CoverageGraybox' in unreal.SystemLibrary.get_command_line()
 render='CoverageRender' in unreal.SystemLibrary.get_command_line()
-screenshots=Path(tempfile.mkdtemp(prefix='RE01_CorridorTest_')) if render else None
+screenshots=Path(tempfile.mkdtemp(prefix='RE01_CorridorTest_'))
 report={'map':'LVL_LevelBuild_Graybox' if gray else 'LVL_LevelBuild','checks':[],'walk_samples':0}
 report['rendered']=render
 report['screenshots']=[]
 state={'stage':0,'ready':0,'start':time.monotonic()}
 editor=unreal.get_editor_subsystem(unreal.LevelEditorSubsystem)
+assert editor.load_level('/Game/'+report['map'])
 unreal.EditorPythonScripting.set_keep_python_script_alive(True)
 
 def check(name,value):
@@ -19,7 +20,8 @@ def later(stage,seconds=.4):state.update(stage=stage,ready=time.monotonic()+seco
 def finish():
     unreal.unregister_slate_post_tick_callback(handle)
     editor.editor_request_end_play()
-    (root/('Saved/FlashlightCoverage/test_'+report['map']+('.render' if render else '')+'.json')).write_text(json.dumps(report,indent=2),encoding='utf-8')
+    (screenshots/'report.json').write_text(json.dumps(report,indent=2),encoding='utf-8')
+    unreal.log('UPSTAIRS '+str((report['map'],report['passed'],report['walk_samples'],report.get('error'),str(screenshots))))
     unreal.EditorPythonScripting.set_keep_python_script_alive(False);unreal.SystemLibrary.quit_editor()
 def lit():return state['light'].is_visible() and not state['light'].get_editor_property('hidden_in_game') and state['light'].get_editor_property('intensity')>0 and state['control'].get_editor_property('is_flashlight_on')
 
@@ -46,7 +48,10 @@ def tick(dt):
             state['movement'].disable_movement()
             state['pickup']=next(a for a in actors if a.get_class().get_name()=='BP_FlashLight_C')
             areas=[a for a in actors if a.get_class().get_name()=='BP_DarkArea_C']
-            check('Five dark areas including one corner fix',len(areas)==5 and sum('FlashlightCoverage_2F_EntranceRightTurn' in [str(t) for t in a.tags] for a in areas)==1)
+            check('One entrance corner fix',sum('FlashlightCoverage_2F_EntranceRightTurn' in [str(t) for t in a.tags] for a in areas)==1)
+            lamps=[c for a in actors if a.get_class().get_name() in ('BP_Light_C','BP_Light1_C','BP_Light2_C','BP_Lamp_C')
+                   for c in a.get_components_by_class(unreal.LightComponent) if c.get_world_location().z>=500]
+            check('All upstairs fixtures off',bool(lamps) and not any(c.is_visible() for c in lamps))
             later(1)
         elif s==1:
             player.set_actor_location(unreal.Vector(200,-430,600),False,True);later(2)
@@ -54,7 +59,8 @@ def tick(dt):
             check('Corner covered before pickup',state['control'].get_editor_property('active_box_count')>0)
             check('Pickup remains required',not state['control'].get_editor_property('has_collected_flashlight') and not lit())
             capture(player,'before_pickup')
-            player.set_actor_location(unreal.Vector(400,1310,298.15),False,True);later(12)
+            pickup=state['pickup'].get_actor_location()
+            player.set_actor_location(unreal.Vector(pickup.x,pickup.y+(-100 if gray else 105),298.15),False,True);later(12)
         elif s==12:
             pc=unreal.GameplayStatics.get_player_controller(world,0)
             camera=unreal.GameplayStatics.get_player_camera_manager(world,0).get_camera_location()
@@ -84,14 +90,21 @@ def tick(dt):
                 if state['waypoint']==1:later(6,.6)
                 else:
                     state['waypoint']+=1
-                    if state['waypoint']==len(state['targets']):later(7)
+                    if state['waypoint']==len(state['targets']):
+                        if state.get('gallery'):later(7)
+                        else:
+                            # The south corridor and landing are separated by a wall.
+                            # Start the second walk at the top of the stairs.
+                            player.set_actor_location(unreal.Vector(560,-150,600),False,True)
+                            state.update(gallery=True,targets=[(560,200),(560,750),(910,750)],waypoint=0,walk_start=time.monotonic())
+                            later(5,.25)
             else:
                 if time.monotonic()-state['walk_start']>20:raise RuntimeError('Walk blocked at '+str(pos.to_tuple()))
                 unreal.GameplayStatics.get_player_controller(world,0).set_control_rotation(unreal.MathLibrary.find_look_at_rotation(pos,pos+delta))
                 player.add_movement_input(delta.normal(),.3,False)
         elif s==6:
             check('Still lit while stopped beyond corner',lit())
-            capture(player,'right_turn_lit')
+            capture(player,'gallery_turn_lit' if state.get('gallery') else 'right_turn_lit')
             state['waypoint']+=1;later(5,0)
         elif s==7:
             check('Return through seam stays lit',lit())
@@ -110,7 +123,7 @@ def tick(dt):
             capture(player,'outside_off')
             player.set_actor_location(unreal.Vector(510,200,600),False,True);later(10)
         elif s==10:
-            check('Unrelated main staircase gallery unchanged',not lit() and state['control'].get_editor_property('active_box_count')==0)
+            check('Main staircase gallery now covered',lit() and state['control'].get_editor_property('active_box_count')>0)
             player.set_actor_location(unreal.Vector(-80,500,600),False,True);later(11)
         elif s==11:
             check('Original north dark hall still lights',lit())

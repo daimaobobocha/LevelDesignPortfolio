@@ -17,15 +17,15 @@ for name in ['LVL_LevelBuild','LVL_LevelBuild_Graybox']:
     assert board
     board.set_actor_location(unreal.Vector(730,1280,500),False,True)
     board.set_actor_rotation(unreal.Rotator(pitch=0,yaw=200,roll=0),False)
-    board.set_actor_label('Rolling Study Whiteboard - Handwritten 0000')
+    board.set_actor_label('Rolling Study Whiteboard - Chess Clue')
     board.set_folder_path('Gameplay/Code Safe')
     board.set_editor_property('tags',['StudyPasswordClue'])
     text=board.get_component_by_class(unreal.TextRenderComponent)
-    assert str(text.text)=='0000'
+    assert not str(text.text)
     assert not text.is_visible()
     components=board.get_components_by_class(unreal.StaticMeshComponent)
     assert sum(c.get_name().startswith('CasterWheel') for c in components)==4
-    assert any(c.get_name()=='NotesAndMarkerInk' for c in components)
+    assert any(c.static_mesh and c.static_mesh.get_name()=='SM_WhiteboardChessNotes' for c in components)
     bounds,extent=board.get_actor_bounds(False)
     assert bounds.z-extent.z>=499.9
     assert bounds.x+extent.x<800 and bounds.y-extent.y>1130
