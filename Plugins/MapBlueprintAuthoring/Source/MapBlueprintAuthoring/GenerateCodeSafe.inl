@@ -59,7 +59,7 @@ static void SafeWidgetLayout(UWidgetBlueprint* BP)
     auto Label=[&](const TCHAR* Name,const TCHAR* Caption,int Size,float Y,float H,FLinearColor Color){auto* T=Text(Tree,Name,Caption,Size,Color);T->SetJustification(ETextJustify::Center);T->bIsVariable=true;Place(Canvas,T,440,Y,400,H);};
     Label(TEXT("Eyebrow"),TEXT("LOCKED / PERSONAL SAFE"),15,115,30,FLinearColor(.27,.7,.62,1));Label(TEXT("Title"),TEXT("Enter Code"),38,155,65,FLinearColor(.9,.94,.94,1));
     auto* Screen=Tree->ConstructWidget<UBorder>(UBorder::StaticClass(),TEXT("DisplayFrame"));Screen->SetBrushColor(FLinearColor(.008,.015,.018,1));Place(Canvas,Screen,460,235,360,70);
-    Label(TEXT("CodeDisplay"),TEXT("— — — —"),42,242,60,FLinearColor(.6,.93,.82,1));Label(TEXT("StatusText"),TEXT("Enter the 4-digit code"),18,322,35,FLinearColor(.88,.6,.42,1));
+    Label(TEXT("CodeDisplay"),TEXT("— — — — — —"),32,242,60,FLinearColor(.6,.93,.82,1));Label(TEXT("StatusText"),TEXT("Enter the 6-digit code"),18,322,35,FLinearColor(.88,.6,.42,1));
     for(int I=0;I<12;++I)
     {
         int Digit=(I+1)%10;FString Name=I<9?FString::Printf(TEXT("Digit%d"),I+1):(I==9?TEXT("ClearButton"):(I==10?TEXT("Digit0"):TEXT("BackButton")));
@@ -89,8 +89,27 @@ static int32 GenerateCodeSafe()
         {
             CastChecked<UTextBlock>(Existing->WidgetTree->FindWidget(FName(Name)))->SetText(FText::FromString(Caption));
         };
+        auto* Display=CastChecked<UTextBlock>(Existing->WidgetTree->FindWidget(TEXT("CodeDisplay")));
+        auto Font=Display->GetFont();Font.Size=32;Display->SetFont(Font);
+        const auto Empty=FText::FromString(TEXT("— — — — — —"));
+        Display->SetText(Empty);
+        bool UpdatedLimit=false;
+        for(auto* Graph:Graphs)for(UEdGraphNode* Node:Graph->Nodes)
+        {
+            auto* Call=Cast<UK2Node_CallFunction>(Node);
+            if(!Call)continue;
+            if(Graph->GetFName()==TEXT("AppendDigit") && Call->GetFunctionName()==TEXT("Less_IntInt"))
+            {
+                Value(Call,TEXT("B"),TEXT("6"));
+                UpdatedLimit=true;
+            }
+            if(Graph->GetFName()==TEXT("RefreshDisplay"))
+                if(auto* Caption=Call->FindPin(TEXT("InText")); Caption && Caption->LinkedTo.IsEmpty())
+                    Caption->DefaultTextValue=Empty;
+        }
+        if(!UpdatedLimit)return 2;
         SetLabel(TEXT("Title"), TEXT("Enter Code"));
-        SetLabel(TEXT("StatusText"), TEXT("Enter the 4-digit code"));
+        SetLabel(TEXT("StatusText"), TEXT("Enter the 6-digit code"));
         SetLabel(TEXT("ClearButton_Label"), TEXT("Clear"));
         SetLabel(TEXT("BackButton_Label"), TEXT("Delete"));
         SetLabel(TEXT("SubmitButton_Label"), TEXT("Unlock"));
@@ -111,7 +130,7 @@ static int32 GenerateCodeSafe()
     SafeCube(Safe,Hinge,TEXT("SafeDoor"),FVector(0,28,0),FVector(4,56,38),Trim);SafeCube(Safe,Hinge,TEXT("KeypadPlate"),FVector(2.5,17,0),FVector(2,14,22),Black,false);SafeCube(Safe,Hinge,TEXT("KeypadScreen"),FVector(3.7,17,7),FVector(.6,11,4),Green,false);
     for(int I=0;I<12;++I) SafeCube(Safe,Hinge,*FString::Printf(TEXT("KeypadButton%d"),I),FVector(3.8,13+(I%3)*4,2-(I/3)*3),FVector(1,2.8,2),Trim,false);
     SafeCube(Safe,Hinge,TEXT("Handle"),FVector(5,38,0),FVector(6,4,15),Black,false);
-    SafeTextComponent(Safe,Hinge,TEXT("LockStatus"),TEXT("LOCKED"),FVector(4,34,12),2.5);SafeTextComponent(Safe,Root,TEXT("InteractionText"),TEXT("press F"),FVector(26,0,56),4.5);
+    SafeTextComponent(Safe,Hinge,TEXT("LockStatus"),TEXT("LOCKED"),FVector(4,34,12),2.5);SafeTextComponent(Safe,Root,TEXT("InteractionText"),TEXT("press E"),FVector(26,0,56),4.5);
     Var(Safe,TEXT("CorrectCode"),UEdGraphSchema_K2::PC_String,TEXT("0000"));Var(Safe,TEXT("bUnlocked"),UEdGraphSchema_K2::PC_Boolean,TEXT("false"));Var(Safe,TEXT("bFocused"),UEdGraphSchema_K2::PC_Boolean,TEXT("false"));Var(Safe,TEXT("bKeypadOpen"),UEdGraphSchema_K2::PC_Boolean,TEXT("false"));Var(Safe,TEXT("KeypadWidget"),UEdGraphSchema_K2::PC_Object,TEXT(""),UUserWidget::StaticClass());
     auto* Focus=Function(Safe,TEXT("RefreshInteraction"));auto* Open=Function(Safe,TEXT("OpenKeypad"));auto* Close=Function(Safe,TEXT("CloseKeypad"));auto* Unlock=Function(Safe,TEXT("UnlockSafe"));auto* SG=Events(Safe);if(!Compile(Safe)) return 1;
     auto* W=CastChecked<UWidgetBlueprint>(Blueprint(TEXT("WBP_CodeSafe"),UUserWidget::StaticClass(),true,TEXT("/Game/UI/CodeSafe/")));SafeWidgetLayout(W);
@@ -121,10 +140,10 @@ static int32 GenerateCodeSafe()
     TArray<UEdGraph*> Digits;for(int I=0;I<10;++I) Digits.Add(Function(W,*FString::Printf(TEXT("InputDigit%d"),I)));
     if(!Compile(W)) return 2;
     {
-        FGraph B{W,Display};auto* Code=B.Get(TEXT("EnteredCode"),0,250);auto* Len=B.Call(UKismetStringLibrary::StaticClass(),TEXT("Len"),250,250);Wire(Code,TEXT("EnteredCode"),Len,TEXT("S"));auto* Empty=B.Call(UKismetMathLibrary::StaticClass(),TEXT("EqualEqual_IntInt"),500,250);Wire(Len,TEXT("ReturnValue"),Empty,TEXT("A"));auto* Branch=B.Branch(750,0);Exec(B.Entry(),Branch);Wire(Empty,TEXT("ReturnValue"),Branch,TEXT("Condition"));SafeWidgetText(B,TEXT("CodeDisplay"),TEXT("— — — —"),Pin(Branch,TEXT("then")),1000,0);auto* Show=SafeWidgetText(B,TEXT("CodeDisplay"),TEXT(""),Pin(Branch,TEXT("else")),1000,400);auto* Convert=B.Call(UKismetTextLibrary::StaticClass(),TEXT("Conv_StringToText"),750,700);Wire(Code,TEXT("EnteredCode"),Convert,TEXT("InString"));Wire(Convert,TEXT("ReturnValue"),Show,TEXT("InText"));
+        FGraph B{W,Display};auto* Code=B.Get(TEXT("EnteredCode"),0,250);auto* Len=B.Call(UKismetStringLibrary::StaticClass(),TEXT("Len"),250,250);Wire(Code,TEXT("EnteredCode"),Len,TEXT("S"));auto* Empty=B.Call(UKismetMathLibrary::StaticClass(),TEXT("EqualEqual_IntInt"),500,250);Wire(Len,TEXT("ReturnValue"),Empty,TEXT("A"));auto* Branch=B.Branch(750,0);Exec(B.Entry(),Branch);Wire(Empty,TEXT("ReturnValue"),Branch,TEXT("Condition"));SafeWidgetText(B,TEXT("CodeDisplay"),TEXT("— — — — — —"),Pin(Branch,TEXT("then")),1000,0);auto* Show=SafeWidgetText(B,TEXT("CodeDisplay"),TEXT(""),Pin(Branch,TEXT("else")),1000,400);auto* Convert=B.Call(UKismetTextLibrary::StaticClass(),TEXT("Conv_StringToText"),750,700);Wire(Code,TEXT("EnteredCode"),Convert,TEXT("InString"));Wire(Convert,TEXT("ReturnValue"),Show,TEXT("InText"));
     }
     {
-        FGraph B{W,Append};auto* Code=B.Get(TEXT("EnteredCode"),0,250);auto* Len=B.Call(UKismetStringLibrary::StaticClass(),TEXT("Len"),250,250);Wire(Code,TEXT("EnteredCode"),Len,TEXT("S"));auto* Less=B.Call(UKismetMathLibrary::StaticClass(),TEXT("Less_IntInt"),500,250);Wire(Len,TEXT("ReturnValue"),Less,TEXT("A"));Value(Less,TEXT("B"),TEXT("4"));auto* Gate=B.Branch(750,0);Exec(B.Entry(),Gate);Wire(Less,TEXT("ReturnValue"),Gate,TEXT("Condition"));auto* Join=B.Call(UKismetStringLibrary::StaticClass(),TEXT("Concat_StrStr"),750,500);Wire(Code,TEXT("EnteredCode"),Join,TEXT("A"));Wire(B.Entry(),TEXT("Digit"),Join,TEXT("B"));auto* Set=B.Set(TEXT("EnteredCode"),1000,0);Wire(Gate,TEXT("then"),Set,TEXT("execute"));Wire(Join,TEXT("ReturnValue"),Set,TEXT("EnteredCode"));auto* Show=B.SelfCall(TEXT("RefreshDisplay"),1250,0);Exec(Set,Show);SafeWidgetText(B,TEXT("StatusText"),TEXT(""),Pin(Show,TEXT("then")),1500,0);
+        FGraph B{W,Append};auto* Code=B.Get(TEXT("EnteredCode"),0,250);auto* Len=B.Call(UKismetStringLibrary::StaticClass(),TEXT("Len"),250,250);Wire(Code,TEXT("EnteredCode"),Len,TEXT("S"));auto* Less=B.Call(UKismetMathLibrary::StaticClass(),TEXT("Less_IntInt"),500,250);Wire(Len,TEXT("ReturnValue"),Less,TEXT("A"));Value(Less,TEXT("B"),TEXT("6"));auto* Gate=B.Branch(750,0);Exec(B.Entry(),Gate);Wire(Less,TEXT("ReturnValue"),Gate,TEXT("Condition"));auto* Join=B.Call(UKismetStringLibrary::StaticClass(),TEXT("Concat_StrStr"),750,500);Wire(Code,TEXT("EnteredCode"),Join,TEXT("A"));Wire(B.Entry(),TEXT("Digit"),Join,TEXT("B"));auto* Set=B.Set(TEXT("EnteredCode"),1000,0);Wire(Gate,TEXT("then"),Set,TEXT("execute"));Wire(Join,TEXT("ReturnValue"),Set,TEXT("EnteredCode"));auto* Show=B.SelfCall(TEXT("RefreshDisplay"),1250,0);Exec(Set,Show);SafeWidgetText(B,TEXT("StatusText"),TEXT(""),Pin(Show,TEXT("then")),1500,0);
     }
     for(int I=0;I<10;++I){FGraph B{W,Digits[I]};auto* Call=B.SelfCall(TEXT("AppendDigit"),300,0);Exec(B.Entry(),Call);Value(Call,TEXT("Digit"),FString::FromInt(I));}
     {
@@ -140,7 +159,7 @@ static int32 GenerateCodeSafe()
         for(int I=0;I<Buttons.Num();++I){auto* Event=E.Add<UK2Node_ComponentBoundEvent>(0,I*250);Event->InitializeComponentBoundEventParams(FindFProperty<FObjectProperty>(W->SkeletonGeneratedClass,*Buttons[I]),FindFProperty<FMulticastDelegateProperty>(UButton::StaticClass(),TEXT("OnClicked")));Event->AllocateDefaultPins();auto* Call=E.SelfCall(*Calls[I],350,I*250);Exec(Event,Call);}
         FGraph B{W,Keys};auto* Result=MenuKeyResult(B);auto* Get=B.Call(UKismetInputLibrary::StaticClass(),TEXT("GetKey"),0,400);Wire(B.Entry(),TEXT("InKeyEvent"),Get,TEXT("Input"));UEdGraphPin* Tail=Pin(B.Entry(),TEXT("then"));int Row=0;
         auto Bind=[&](const TCHAR* KeyName,const TCHAR* Action,const TCHAR* Alias=nullptr){int Y=Row++*320;auto* Match=MenuIsKey(B,Pin(Get,TEXT("ReturnValue")),KeyName,Y+160);if(Alias){auto* Or=B.Call(UKismetMathLibrary::StaticClass(),TEXT("BooleanOR"),650,Y+160);Link(Match,Pin(Or,TEXT("A")));Link(MenuIsKey(B,Pin(Get,TEXT("ReturnValue")),Alias,Y+230),Pin(Or,TEXT("B")));Match=Pin(Or,TEXT("ReturnValue"));}auto* Branch=B.Branch(900,Y);Link(Tail,Pin(Branch,TEXT("execute")));Link(Match,Pin(Branch,TEXT("Condition")));auto* Call=B.SelfCall(Action,1200,Y);Wire(Branch,TEXT("then"),Call,TEXT("execute"));Exec(Call,Result);Tail=Pin(Branch,TEXT("else"));};
-        Bind(TEXT("Escape"),TEXT("CancelInput"),TEXT("F"));Bind(TEXT("Tilde"),TEXT("CancelInput"));Bind(TEXT("Enter"),TEXT("SubmitCode"));Bind(TEXT("BackSpace"),TEXT("BackspaceCode"));Bind(TEXT("Delete"),TEXT("ClearCode"));const TCHAR* NumberKeys[]={TEXT("Zero"),TEXT("One"),TEXT("Two"),TEXT("Three"),TEXT("Four"),TEXT("Five"),TEXT("Six"),TEXT("Seven"),TEXT("Eight"),TEXT("Nine")};for(int I=0;I<10;++I) Bind(NumberKeys[I],*FString::Printf(TEXT("InputDigit%d"),I),*(FString(TEXT("NumPad"))+NumberKeys[I]));Link(Tail,Pin(Result,TEXT("execute")));
+        Bind(TEXT("Escape"),TEXT("CancelInput"),TEXT("E"));Bind(TEXT("Tilde"),TEXT("CancelInput"));Bind(TEXT("Enter"),TEXT("SubmitCode"));Bind(TEXT("BackSpace"),TEXT("BackspaceCode"));Bind(TEXT("Delete"),TEXT("ClearCode"));const TCHAR* NumberKeys[]={TEXT("Zero"),TEXT("One"),TEXT("Two"),TEXT("Three"),TEXT("Four"),TEXT("Five"),TEXT("Six"),TEXT("Seven"),TEXT("Eight"),TEXT("Nine")};for(int I=0;I<10;++I) Bind(NumberKeys[I],*FString::Printf(TEXT("InputDigit%d"),I),*(FString(TEXT("NumPad"))+NumberKeys[I]));Link(Tail,Pin(Result,TEXT("execute")));
     }
     if(!Compile(W)) return 3;W->GeneratedClass->GetDefaultObject<UUserWidget>()->SetIsFocusable(true);
     SafeFocusGraph(Safe,Focus);
@@ -155,7 +174,7 @@ static int32 GenerateCodeSafe()
         auto* Create=B.Add<UK2Node_CreateWidget>(1000,0);Create->AllocateDefaultPins();Schema()->TrySetDefaultObject(*Create->GetClassPin(),W->GeneratedClass);Create->PinDefaultValueChanged(Create->GetClassPin());Wire(PauseGate,TEXT("else"),Create,TEXT("execute"));Link(Pin(PC,TEXT("ReturnValue")),Create->GetOwningPlayerPin());auto* Store=B.Set(TEXT("KeypadWidget"),1300,0);Exec(Create,Store);Link(Create->GetResultPin(),Pin(Store,TEXT("KeypadWidget")));auto* Owner=B.Set(TEXT("SafeRef"),1550,0,W->GeneratedClass);Exec(Store,Owner);Link(Create->GetResultPin(),Pin(Owner,TEXT("self")));auto* Self=B.Add<UK2Node_Self>(1300,450);Self->AllocateDefaultPins();Wire(Self,TEXT("self"),Owner,TEXT("SafeRef"));auto* State=B.Set(TEXT("bKeypadOpen"),1800,0);Exec(Owner,State);Value(State,TEXT("bKeypadOpen"),TEXT("true"));auto* Add=B.Call(UUserWidget::StaticClass(),TEXT("AddToViewport"),2050,0);Exec(State,Add);Link(Create->GetResultPin(),Pin(Add,TEXT("self")));Value(Add,TEXT("ZOrder"),TEXT("250"));auto* Pause=B.Call(UGameplayStatics::StaticClass(),TEXT("SetGamePaused"),2300,0);Exec(Add,Pause);Value(Pause,TEXT("bPaused"),TEXT("true"));auto* Mode=B.Call(UWidgetBlueprintLibrary::StaticClass(),TEXT("SetInputMode_UIOnlyEx"),2550,0);Exec(Pause,Mode);Wire(PC,TEXT("ReturnValue"),Mode,TEXT("PlayerController"));Link(Create->GetResultPin(),Pin(Mode,TEXT("InWidgetToFocus")));Value(Mode,TEXT("bFlushInput"),TEXT("true"));auto* Cursor=B.Set(TEXT("bShowMouseCursor"),2800,0,APlayerController::StaticClass());Exec(Mode,Cursor);Wire(PC,TEXT("ReturnValue"),Cursor,TEXT("self"));Value(Cursor,TEXT("bShowMouseCursor"),TEXT("true"));
     }
     {
-        FGraph E{Safe,SG};auto* Tick=E.Event(AActor::StaticClass(),TEXT("ReceiveTick"),0,0);auto* Update=E.SelfCall(TEXT("RefreshInteraction"),300,0);Exec(Tick,Update);auto* Input=E.Add<UK2Node_InputKey>(0,400);Input->InputKey=EKeys::F;Input->bConsumeInput=true;Input->AllocateDefaultPins();auto* Show=E.SelfCall(TEXT("OpenKeypad"),300,400);Wire(Input,TEXT("Pressed"),Show,TEXT("execute"));
+        FGraph E{Safe,SG};auto* Tick=E.Event(AActor::StaticClass(),TEXT("ReceiveTick"),0,0);auto* Update=E.SelfCall(TEXT("RefreshInteraction"),300,0);Exec(Tick,Update);auto* Input=E.Add<UK2Node_InputKey>(0,400);Input->InputKey=EKeys::E;Input->bConsumeInput=true;Input->AllocateDefaultPins();auto* Show=E.SelfCall(TEXT("OpenKeypad"),300,400);Wire(Input,TEXT("Pressed"),Show,TEXT("execute"));
     }
     if(!Compile(Safe)) return 4;auto* CDO=Safe->GeneratedClass->GetDefaultObject<AActor>();CDO->PrimaryActorTick.bCanEverTick=true;CDO->PrimaryActorTick.bStartWithTickEnabled=true;CDO->PrimaryActorTick.TickInterval=.05f;FindFProperty<FIntProperty>(AActor::StaticClass(),TEXT("InputPriority"))->SetPropertyValue_InContainer(CDO,10);
     return Save(Safe)&&Save(W)&&!bFailed?0:5;

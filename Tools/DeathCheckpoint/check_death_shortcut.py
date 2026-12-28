@@ -61,15 +61,19 @@ def scenario(world,player):
     target=unreal.MathLibrary.transform_location(safe.get_actor_transform(),unreal.Vector(25,0,23))
     pc.set_control_rotation(unreal.MathLibrary.find_look_at_rotation(camera.get_camera_location(),target))
     yield .4
-    yield from press('F')
+    yield from press('E')
     keypad=safe.get_editor_property('KeypadWidget')
     report['safe_debug']={'location':safe.get_actor_location().to_tuple(),'rotation':safe.get_actor_rotation().to_tuple(),'player':player.get_actor_location().to_tuple(),'camera':camera.get_camera_location().to_tuple(),'target':target.to_tuple(),'focused':safe.get_editor_property('bFocused')}
     unreal.MenuValidationLibrary.capture_gameplay_frame(player,str(out/'safe_input.png'))
-    check('F opens safe keypad',keypad and keypad.is_in_viewport() and unreal.GameplayStatics.is_game_paused(world))
+    check('E opens safe keypad',keypad and keypad.is_in_viewport() and unreal.GameplayStatics.is_game_paused(world))
     for _ in range(4):
         yield from press('Zero')
         check('Keypad consumes Zero',unreal.MenuValidationLibrary.dispatch_widget_key(keypad,'Zero'))
     check('0000 entered without death',keypad.get_editor_property('EnteredCode')=='0000' and not dead())
+    unreal.MenuValidationLibrary.dispatch_widget_key(keypad,'Delete')
+    keys='Zero One Two Three Four Five Six Seven Eight Nine'.split()
+    for digit in safe.get_editor_property('CorrectCode'):
+        unreal.MenuValidationLibrary.dispatch_widget_key(keypad,keys[int(digit)])
     unreal.MenuValidationLibrary.dispatch_widget_key(keypad,'Enter')
     yield .5
     check('Safe unlocks and gameplay resumes alive',safe.get_editor_property('bUnlocked') and not dead() and not unreal.GameplayStatics.is_game_paused(world))
@@ -77,7 +81,7 @@ def scenario(world,player):
 
 def finish():
     if 'pc' in state:
-        for key in ('Zero','F'):unreal.MenuValidationLibrary.set_player_key(state['pc'],key,False)
+        for key in ('Zero','E'):unreal.MenuValidationLibrary.set_player_key(state['pc'],key,False)
     unreal.unregister_slate_post_tick_callback(handle)
     editor.editor_request_end_play()
     (out/'report.json').write_text(json.dumps(report,indent=2))

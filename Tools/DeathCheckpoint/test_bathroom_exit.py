@@ -41,7 +41,7 @@ def scenario(world,p):
                 return
             assert now()-start<7,('blocked',x,y,pos)
             pc.set_control_rotation(unreal.MathLibrary.find_look_at_rotation(pos,pos+delta))
-            p.add_movement_input(delta.normal(),min(.9,delta.length()/85),False)
+            p.add_movement_input(delta.normal(),min(1.0 if early else .9,delta.length()/85),False)
             yield
     def door(name):
         actor=by[name]
@@ -75,18 +75,19 @@ def scenario(world,p):
             log('triggered at '+str(p.get_actor_location()))
         yield
     assert crossed and trigger and 0<=trigger-crossed<.2,(crossed,trigger)
-    # Reverse and cross again during the grace period. The first timer must win.
-    for dest in [(540,150),(780,150)]:
-        yield from walk(*dest)
+    # Only the default route doubles back. Cancellation tests head straight to the kitchen.
+    if not (early or late):
+        yield from walk(540,150)
+    yield from walk(780,150)
     assert now()-trigger<3 and not prop('bSpawnWarningPending')
     assert abs(prop('KitchenEncounterStart')-trigger)<.15
     if early or late:
         yield from walk(780,1250)
         yield from door('BP_Door_C_3')
-        yield from walk(695,1250)
         if late:
-            while now()-trigger<27:
-                if now()-trigger<24.9:
+            yield from walk(695,1250)
+            while now()-trigger<7:
+                if now()-trigger<4.9:
                     assert not prop('bSpawnWarningPending') and not warning.is_playing()
                 yield
             assert prop('bSpawnWarningPending') and warning.is_playing() and str(label.get_text())=='HIDE'
@@ -95,35 +96,36 @@ def scenario(world,p):
             assert not prop('bSpawnWarningPending') and not warning.is_playing()
         for _ in walk(490,1250):
             if p.get_actor_location().x>605:assert unreal.SystemLibrary.is_valid(enemy)
+            if early:assert not warning.is_playing()
             yield
         log('kitchen entered after %.3f s'%(now()-trigger))
-        assert now()-trigger<30 and not unreal.SystemLibrary.is_valid(enemy)
+        assert now()-trigger<10 and not unreal.SystemLibrary.is_valid(enemy)
         assert not warning.is_playing()
         yield from walk(780,1250)
         yield from walk(780,650)
-        while now()-trigger<32:
+        while now()-trigger<12:
             assert not warning.is_playing() and not widget.get_render_opacity()
             yield
         assert not any(a.actor_has_tag('LivingRoomPatrol') for a in unreal.GameplayStatics.get_all_actors_of_class(world,unreal.Actor))
         log('PASS '+('late' if late else 'early')+' cancellation after leaving kitchen '+level)
         return
-    yield from walk(780,650)
-    yield from walk(1000,650)
     while not prop('bSpawnWarningPending'):
         assert prop('hidden') and not enemy.get_actor_enable_collision()
         assert not warning.is_playing() and widget.get_render_opacity()==0
-        assert now()-trigger<25.2
+        assert now()-trigger<5.2
         yield
     start=now()
     log('warning delay %.3f'%(start-trigger))
-    assert 24.95<=start-trigger<25.15
+    assert 4.95<=start-trigger<5.15
     yield from wait(.2)
     assert warning.is_playing() and str(label.get_text())=='HIDE' and widget.get_render_opacity()==1
+    yield from walk(780,650)
+    yield from walk(1000,650)
     while prop('bSpawnWarningPending'):
         assert prop('hidden') and not enemy.get_actor_enable_collision() and now()-start<5.2
         yield
     log('warning length %.3f spawn after %.3f kitchen %s'%(now()-start,now()-trigger,enemy.get_actor_location()))
-    assert 29.95<=now()-trigger<30.15
+    assert 9.95<=now()-trigger<10.15
     assert 4.95<=now()-start<5.15 and not prop('hidden') and enemy.get_actor_enable_collision()
     assert enemy.get_actor_location().x<550
     while not str(prop('EnemyState')).endswith(': 2>'):

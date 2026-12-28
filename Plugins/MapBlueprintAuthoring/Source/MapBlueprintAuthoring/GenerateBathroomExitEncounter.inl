@@ -1,5 +1,6 @@
 // Use one gameplay deadline. Only this patrol monitors kitchen entry, and only
 // between the first outward bathroom crossing and the reveal.
+static constexpr auto KitchenRevealSeconds=TEXT("10.0");
 static int32 InstallKitchenDeadline(UBlueprint* Enemy,UEdGraphNode* Done,UEdGraphNode* Reveal)
 {
     Var(Enemy,TEXT("KitchenEncounterStart"),UEdGraphSchema_K2::PC_Real,TEXT("0"));
@@ -44,7 +45,7 @@ static int32 InstallKitchenDeadline(UBlueprint* Enemy,UEdGraphNode* Done,UEdGrap
     auto* Elapsed=B.Call(UKismetMathLibrary::StaticClass(),TEXT("Subtract_DoubleDouble"),3710,-3800);
     Wire(Now,TEXT("ReturnValue"),Elapsed,TEXT("A"));Wire(Began,TEXT("KitchenEncounterStart"),Elapsed,TEXT("B"));
     auto* Left=B.Call(UKismetMathLibrary::StaticClass(),TEXT("Subtract_DoubleDouble"),3950,-3800);
-    Value(Left,TEXT("A"),TEXT("30.0"));Wire(Elapsed,TEXT("ReturnValue"),Left,TEXT("B"));
+    Value(Left,TEXT("A"),KitchenRevealSeconds);Wire(Elapsed,TEXT("ReturnValue"),Left,TEXT("B"));
     auto Deadline=[&](const TCHAR* Seconds,int X)
     {
         auto* Test=B.Call(UKismetMathLibrary::StaticClass(),TEXT("LessEqual_DoubleDouble"),X,-4150);
@@ -74,7 +75,30 @@ static int32 BuildBathroomExitEncounter()
     UK2Node_VariableSet* ExistingExit=nullptr;
     for(UEdGraph* Graph:Enemy->UbergraphPages)for(UEdGraphNode* N:Graph->Nodes)
     {
-        if(N->NodeComment==TEXT("KitchenDeadline_v1"))return 0;
+        if(N->NodeComment==TEXT("KitchenDeadline_v1"))
+        {
+            // Existing graphs compute remaining time as deadline - (now - KitchenEncounterStart).
+            for(UEdGraphNode* Node:Graph->Nodes)
+            {
+                auto* Start=Cast<UK2Node_VariableGet>(Node);
+                if(!Start || Start->VariableReference.GetMemberName()!=TEXT("KitchenEncounterStart"))continue;
+                auto SubtractFrom=[](UEdGraphPin* Out)->UK2Node_CallFunction*
+                {
+                    if(!Out || Out->LinkedTo.Num()!=1 || Out->LinkedTo[0]->PinName!=TEXT("B"))return nullptr;
+                    auto* Op=Cast<UK2Node_CallFunction>(Out->LinkedTo[0]->GetOwningNode());
+                    return Op && Op->GetFunctionName()==TEXT("Subtract_DoubleDouble") ? Op : nullptr;
+                };
+                auto* Elapsed=SubtractFrom(Start->FindPin(TEXT("KitchenEncounterStart")));
+                auto* Left=Elapsed ? SubtractFrom(Elapsed->FindPin(TEXT("ReturnValue"))) : nullptr;
+                if(!Left || !Pin(Left,TEXT("A"))->LinkedTo.IsEmpty())continue;
+                if(Pin(Left,TEXT("A"))->DefaultValue==KitchenRevealSeconds)return 0;
+                Value(Left,TEXT("A"),KitchenRevealSeconds);
+                FBlueprintEditorUtils::MarkBlueprintAsModified(Enemy);
+                return !bFailed && Compile(Enemy) && Save(Enemy) ? 0 : 10;
+            }
+            UE_LOG(LogTemp,Error,TEXT("Kitchen deadline calculation missing"));
+            return 11;
+        }
         if(auto* S=Cast<UK2Node_VariableSet>(N); S && S->VariableReference.GetMemberName()==TEXT("bBathroomExitTriggered"))ExistingExit=S;
         if(N->NodeComment==TEXT("SpawnWarning5Seconds_v1"))Gate=N;
     }

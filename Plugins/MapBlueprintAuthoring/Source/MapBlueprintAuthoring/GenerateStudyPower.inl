@@ -2,28 +2,48 @@
 static bool MakeSessionCode(UBlueprint* Safe)
 {
     auto* G=Safe->UbergraphPages[0].Get();
+    auto* Library=LoadClass<UObject>(nullptr,TEXT("/Script/RE01.StudyBirthday"));
+    if(!Library)return false;
     UK2Node_Event* Start=nullptr;
+    UK2Node_VariableSet* Store=nullptr;
     for(UEdGraphNode* N:G->Nodes)
     {
-        if(auto* Set=Cast<UK2Node_VariableSet>(N);Set && Set->VariableReference.GetMemberName()==TEXT("CorrectCode"))return true;
+        if(auto* Set=Cast<UK2Node_VariableSet>(N);Set && Set->VariableReference.GetMemberName()==TEXT("CorrectCode"))Store=Set;
         if(auto* Event=Cast<UK2Node_Event>(N);Event && Event->EventReference.GetMemberName()==TEXT("ReceiveBeginPlay"))Start=Event;
     }
     FGraph B{Safe,G};
-    if(!Start)Start=B.Event(AActor::StaticClass(),TEXT("ReceiveBeginPlay"),0,-1050);
-    Start->SetEnabledState(ENodeEnabledState::Enabled);
-    auto* Out=Pin(Start,TEXT("then"));
-    auto* Next=Out->LinkedTo.IsEmpty()?nullptr:Out->LinkedTo[0];
-    if(Next)Out->BreakLinkTo(Next);
-    // The prefix guarantees four digits including leading zeroes, excluding the retired 0000.
+    if(Store)
+    {
+        // Replace the previous random number -> string -> last four digits chain only.
+        auto Source=[](UEdGraphNode* Node,const TCHAR* Name)->UK2Node_CallFunction*
+        {
+            auto* Input=Node ? Node->FindPin(Name) : nullptr;
+            return Input && Input->LinkedTo.Num()==1 ? Cast<UK2Node_CallFunction>(Input->LinkedTo[0]->GetOwningNode()) : nullptr;
+        };
+        auto* Suffix=Source(Store,TEXT("CorrectCode"));
+        if(Suffix && Suffix->GetFunctionName()==TEXT("BirthdayCode"))return true;
+        auto* Digits=Source(Suffix,TEXT("SourceString"));
+        auto* OldRandom=Source(Digits,TEXT("InInt"));
+        if(!Suffix || Suffix->GetFunctionName()!=TEXT("Right") ||
+           !Digits || Digits->GetFunctionName()!=TEXT("Conv_IntToString") ||
+           !OldRandom || OldRandom->GetFunctionName()!=TEXT("RandomIntegerInRange"))return false;
+        for(auto* Node:{Suffix,Digits,OldRandom})FBlueprintEditorUtils::RemoveNode(Safe,Node,true);
+    }
+    else
+    {
+        if(!Start)Start=B.Event(AActor::StaticClass(),TEXT("ReceiveBeginPlay"),0,-1050);
+        Start->SetEnabledState(ENodeEnabledState::Enabled);
+        auto* Out=Pin(Start,TEXT("then"));
+        auto* Next=Out->LinkedTo.IsEmpty()?nullptr:Out->LinkedTo[0];
+        if(Next)Out->BreakLinkTo(Next);
+        Store=B.Set(TEXT("CorrectCode"),950,-1050);Exec(Start,Store);
+        if(Next)Link(Pin(Store,TEXT("then")),Next);
+    }
     auto* Random=B.Call(UKismetMathLibrary::StaticClass(),TEXT("RandomIntegerInRange"),0,-810);
-    Value(Random,TEXT("Min"),TEXT("10001"));Value(Random,TEXT("Max"),TEXT("19999"));
-    auto* Digits=B.Call(UKismetStringLibrary::StaticClass(),TEXT("Conv_IntToString"),330,-810);
-    Wire(Random,TEXT("ReturnValue"),Digits,TEXT("InInt"));
-    auto* Suffix=B.Call(UKismetStringLibrary::StaticClass(),TEXT("Right"),610,-810);
-    Wire(Digits,TEXT("ReturnValue"),Suffix,TEXT("SourceString"));Value(Suffix,TEXT("Count"),TEXT("4"));
-    auto* Store=B.Set(TEXT("CorrectCode"),950,-1050);Exec(Start,Store);
-    Wire(Suffix,TEXT("ReturnValue"),Store,TEXT("CorrectCode"));
-    if(Next)Link(Pin(Store,TEXT("then")),Next);
+    Value(Random,TEXT("Min"),TEXT("0"));Value(Random,TEXT("Max"),TEXT("364"));
+    auto* Date=B.Call(Library,TEXT("BirthdayCode"),420,-810);
+    Wire(Random,TEXT("ReturnValue"),Date,TEXT("DayIndex"));
+    Wire(Date,TEXT("ReturnValue"),Store,TEXT("CorrectCode"));
     FBlueprintEditorUtils::MarkBlueprintAsStructurallyModified(Safe);
     return Compile(Safe)&&Save(Safe);
 }
@@ -35,9 +55,10 @@ static int32 BuildStudyPower()
     auto* Panel=LoadObject<UBlueprint>(nullptr,TEXT("/Game/Props/ElectricalBox/BP_ElectricalBox.BP_ElectricalBox"));
     auto* PC=LoadObject<UBlueprint>(nullptr,TEXT("/Game/Props/StudyPC/BP_StudyComputer.BP_StudyComputer"));
     if(!Safe||!PC||!Panel){UE_LOG(LogTemp,Error,TEXT("Missing safe, computer or panel"));return 1;}
-    if(!MakeSessionCode(Safe))return 1;
+    if(!MakeSessionCode(Safe) || GenerateCodeSafe()!=0)return 1;
     auto* Login=StudyLoginWidget();
     if(!Login||!Save(Login))return 2;
+    if(FParse::Param(FCommandLine::Get(),TEXT("DesktopOnly")))return 0;
     USimpleConstructionScript* S=PC->SimpleConstructionScript;
     auto* Node=S->FindSCSNode(TEXT("PoweredScreen"));
     if(!Node)

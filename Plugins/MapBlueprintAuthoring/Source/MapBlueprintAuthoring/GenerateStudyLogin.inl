@@ -66,6 +66,32 @@ static UTexture2D* StudyBackdrop(bool Desktop)
     return Tex;
 }
 
+static UTexture2D* StudyChatQR()
+{
+    // Version 1-M QR, plain text "CHAT:LOGIN-REQUIRED". No external login or URL.
+    constexpr uint32 Rows[]={
+        0x1fd17f,0x105041,0x17475d,0x17575d,0x174a5d,0x104c41,0x1fd57f,
+        0x001600,0x16e04b,0x1fa176,0x02c436,0x039fb7,0x05f528,0x001004,
+        0x1fd7ff,0x10519a,0x174d44,0x175c9a,0x175344,0x104210,0x1fdbd6};
+    constexpr int Side=29; // Four white modules on each edge.
+    FColor Pixels[Side*Side];
+    for(int Y=0;Y<Side;++Y)
+        for(int X=0;X<Side;++X)
+            Pixels[Y*Side+X]=(Y>=4 && Y<25 && X>=4 && X<25 && (Rows[Y-4] & (1u<<(24-X))))
+                ? FColor(12,29,48) : FColor::White;
+    auto* Tex=LoadObject<UTexture2D>(nullptr,TEXT("/Game/Props/StudyPC/T_ChatQR.T_ChatQR"),nullptr,LOAD_NoWarn);
+    if(!Tex)
+    {
+        Tex=NewObject<UTexture2D>(CreatePackage(TEXT("/Game/Props/StudyPC/T_ChatQR")),TEXT("T_ChatQR"),RF_Public|RF_Standalone);
+        FAssetRegistryModule::AssetCreated(Tex);
+    }
+    Tex->Source.Init(Side,Side,1,1,TSF_BGRA8,reinterpret_cast<const uint8*>(Pixels));
+    Tex->Filter=TF_Nearest;Tex->LODGroup=TEXTUREGROUP_UI;Tex->CompressionSettings=TC_EditorIcon;
+    Tex->MipGenSettings=TMGS_NoMipmaps;Tex->NeverStream=true;Tex->PostEditChange();
+    bFailed|=!Save(Tex);
+    return Tex;
+}
+
 static void StudyLoginLayout(UWidgetBlueprint* W)
 {
     if(W->WidgetTree)W->WidgetTree->Rename(nullptr,GetTransientPackage(),REN_DontCreateRedirectors|REN_NonTransactional);
@@ -115,7 +141,7 @@ static void StudyLoginLayout(UWidgetBlueprint* W)
         auto Style=Btn->GetStyle();
         Style.Normal=FSlateColorBrush(Color);Style.Hovered=FSlateColorBrush(Color*1.32f);
         Style.Pressed=FSlateColorBrush(Color*.67f);Btn->SetStyle(Style);
-        Btn->SetBackgroundColor(White);Place(C,Btn,X,Y,Width,Height);
+        Btn->SetBackgroundColor(White);Place(C,Btn,X,Y,Width,Height);return Btn;
     };
     Picture(TEXT("Welcome"),false);
     Label(TEXT("Brand"),TEXT("Microsoft"),94,310,220,19,White);
@@ -143,18 +169,143 @@ static void StudyLoginLayout(UWidgetBlueprint* W)
     C->bIsVariable=true;C->SetVisibility(ESlateVisibility::Collapsed);
     Place(CRT,C,0,0,960,720);
     Picture(TEXT("Hills"),true);
-    Rect(TEXT("Shadow"),177,183,634,350,FLinearColor(0,0,.035,.23));
-    Rect(TEXT("Document"),164,169,632,350,Blue);
-    Rect(TEXT("Highlight"),165,169,630,5,FLinearColor(.17,.46,1));
-    Label(TEXT("Filename"),TEXT("Safe code - Notepad"),187,178,590,24,White,TEXT("Bold"));
-    Rect(TEXT("MenuBar"),171,229,618,49,FLinearColor(.87,.85,.75));
-    Label(TEXT("Menus"),TEXT("File     Edit     Format     View     Help"),193,236,586,20,Ink);
-    Rect(TEXT("Page"),171,278,618,234,White);
-    auto* Code=Label(TEXT("SafeCode"),TEXT(""),184,327,592,79,Ink,TEXT("Bold"));
-    Code->SetJustification(ETextJustify::Center);
+    auto* Desktop=C;
+    auto Layer=[&](const TCHAR* Name,int X,int Y,int Width,int Height,bool Visible=false)
+    {
+        auto* Panel=Tree->ConstructWidget<UCanvasPanel>(UCanvasPanel::StaticClass(),Name);
+        Panel->bIsVariable=true;
+        Panel->SetVisibility(Visible?ESlateVisibility::HitTestInvisible:ESlateVisibility::Collapsed);
+        Place(C,Panel,X,Y,Width,Height);
+        return Panel;
+    };
+    const FLinearColor Navy(.008,.048,.24),Red(.87,.038,.009),Paper(.86,.91,1);
+    auto Shortcut=[&](const TCHAR* Name,const TCHAR* Caption,int Y)
+    {
+        auto* Btn=MakeButton(Name,28,Y,146,134,FLinearColor::Transparent);
+        auto Style=Btn->GetStyle();
+        Style.Hovered=FSlateColorBrush(FLinearColor(.12,.38,1,.53));
+        Style.Pressed=FSlateColorBrush(FLinearColor(.01,.12,.6,.74));
+        Btn->SetStyle(Style);
+        Label(*(FString(Name)+TEXT("Caption")),Caption,28,Y+86,146,23,White,TEXT("Bold"))->SetJustification(ETextJustify::Center);
+    };
+    Shortcut(TEXT("MailButton"),TEXT("Mail"),28);
+    Rect(TEXT("EnvelopeEdge"),56,50,90,60,Navy);
+    Rect(TEXT("Envelope"),59,53,84,54,White);
+    Rect(TEXT("LeftFold"),56,65,50,5,Blue);
+    Rect(TEXT("RightFold"),96,65,50,5,Blue);
+    Tree->FindWidget(TEXT("LeftFold"))->SetRenderTransformAngle(33);
+    Tree->FindWidget(TEXT("RightFold"))->SetRenderTransformAngle(-33);
+    C=Layer(TEXT("UnreadBadge"),122,33,36,36,true);
+    Rect(TEXT("BadgeEdge"),0,0,36,36,White);
+    Rect(TEXT("BadgeFill"),2,2,32,32,Red);
+    Label(TEXT("BadgeNumber"),TEXT("1"),0,0,36,20,White,TEXT("Bold"))->SetJustification(ETextJustify::Center);
+    C=Desktop;
+    Shortcut(TEXT("ChatButton"),TEXT("Chat"),181);
+    Rect(TEXT("BackBubble"),55,195,70,44,Navy);
+    Rect(TEXT("BackBubbleFill"),58,198,64,38,White);
+    Rect(TEXT("BackTail"),66,235,13,13,White);
+    Tree->FindWidget(TEXT("BackTail"))->SetRenderTransformAngle(45);
+    Rect(TEXT("FrontBubble"),80,216,68,44,Navy);
+    Rect(TEXT("FrontBubbleFill"),83,219,62,38,FLinearColor(.13,.58,.055));
+    Rect(TEXT("FrontTail"),121,249,14,14,FLinearColor(.13,.58,.055));
+    Tree->FindWidget(TEXT("FrontTail"))->SetRenderTransformAngle(45);
+    for(int i=0;i<3;++i)Rect(*FString::Printf(TEXT("ChatDot%d"),i),94+16*i,234,8,8,White);
+    auto Window=[&](const TCHAR* Name,const TCHAR* Caption,const TCHAR* Close)
+    {
+        C=Desktop;
+        C=Layer(Name,194,66,722,498);
+        auto Part=[&](const TCHAR* Suffix){return FString(Name)+Suffix;};
+        Rect(*Part(TEXT("Shadow")),8,10,722,498,FLinearColor(0,0,.03,.32));
+        Rect(*Part(TEXT("Frame")),0,0,722,498,Blue);
+        Rect(*Part(TEXT("Edge")),1,1,720,4,FLinearColor(.16,.42,1));
+        Label(*Part(TEXT("Title")),Caption,22,10,570,24,White,TEXT("Bold"));
+        Rect(*Part(TEXT("Page")),6,58,710,434,White);
+        Rect(*Part(TEXT("Rim")),666,8,44,42,White);
+        MakeButton(Close,668,10,40,38,Red);
+        Label(*Part(TEXT("X")),TEXT("X"),668,10,40,22,White,TEXT("Bold"))->SetJustification(ETextJustify::Center);
+    };
+    Window(TEXT("ChatWindow"),TEXT("Chat"),TEXT("CloseChat"));
+    Rect(TEXT("ChatHeader"),6,58,710,68,Paper);
+    Label(TEXT("ChatStatus"),TEXT("Not signed in"),6,68,710,26,Ink,TEXT("Bold"))->SetJustification(ETextJustify::Center);
+    auto* QR=Tree->ConstructWidget<UImage>(UImage::StaticClass(),TEXT("ChatLoginQR"));
+    QR->bIsVariable=true;
+    QR->SetBrushFromTexture(StudyChatQR());
+    QR->SetVisibility(ESlateVisibility::HitTestInvisible);
+    Place(C,QR,216,126,290,290);
+    Label(TEXT("ChatPrompt"),TEXT("Scan the QR code with your phone to sign in."),6,421,710,21,Navy)->SetJustification(ETextJustify::Center);
+    C=Desktop;
+    C=Layer(TEXT("MailWindow"),162,28,782,568);
+    auto* Mail=C;
+    const FLinearColor Chrome(.86,.84,.76),Rule(.47,.51,.58),Muted(.095,.14,.22);
+    Rect(TEXT("MailShadow"),7,8,782,568,FLinearColor(0,0,.02,.31));
+    Rect(TEXT("MailFrame"),0,0,782,568,Blue);
+    Rect(TEXT("MailHighlight"),2,2,778,4,FLinearColor(.14,.4,1));
+    Rect(TEXT("MailRim"),727,9,44,41,White);
+    MakeButton(TEXT("CloseMail"),729,11,40,37,Red);
+    Label(TEXT("MailX"),TEXT("X"),729,10,40,22,White,TEXT("Bold"))->SetJustification(ETextJustify::Center);
+    Label(TEXT("MailTitle"),TEXT("Mail Express  -  User 01"),19,10,670,23,White,TEXT("Bold"));
+    Rect(TEXT("MailBase"),6,58,770,504,Chrome);
+    Rect(TEXT("MailboxEdge"),12,64,758,457,Rule);
+    Rect(TEXT("Folders"),14,66,168,453,FLinearColor(.94,.96,1));
+    Rect(TEXT("FolderBar"),14,66,168,42,Paper);
+    Label(TEXT("FolderTitle"),TEXT("Folders"),24,72,154,18,Navy,TEXT("Bold"));
+    Rect(TEXT("ReadingPane"),185,66,583,453,White);
+    Rect(TEXT("ColumnBar"),185,66,583,42,Chrome);
+    Label(TEXT("FromHeader"),TEXT("From"),227,72,119,18,Ink);
+    Rect(TEXT("ColumnSplit"),418,71,2,30,Rule);
+    Label(TEXT("SubjectHeader"),TEXT("Subject"),435,72,319,18,Ink);
+    const TCHAR* Folders[]={TEXT("Inbox"),TEXT("Drafts"),TEXT("Sent"),TEXT("Trash")};
+    for(int i=0;i<4;++i)
+    {
+        const FString Name=Folders[i];
+        int Y=110+i*48;
+        auto* Btn=MakeButton(*(Name+TEXT("Folder")),15,Y,166,46,FLinearColor::Transparent);
+        auto FolderStyle=Btn->GetStyle();
+        FolderStyle.Hovered=FSlateColorBrush(FLinearColor(.41,.65,1,.5));
+        Btn->SetStyle(FolderStyle);
+        C=Layer(*(Name+TEXT("Selection")),15,Y,166,46,i==0);
+        Rect(*(Name+TEXT("Tint")),0,0,166,46,FLinearColor(.49,.69,1));
+        C=Mail;
+        Rect(*(Name+TEXT("Tab")),26,Y+12,14,7,FLinearColor(.71,.36,.04));
+        Rect(*(Name+TEXT("Outline")),26,Y+16,26,18,FLinearColor(.71,.36,.04));
+        Rect(*(Name+TEXT("Icon")),28,Y+18,22,14,Gold);
+        Label(*(Name+TEXT("Label")),Folders[i],61,Y+7,118,18,Ink,i?TEXT("Regular"):TEXT("Bold"));
+    }
+    Label(TEXT("MailStatus"),TEXT("Connected"),622,525,145,16,Muted)->SetJustification(ETextJustify::Right);
+    Label(TEXT("EmptyFolder"),TEXT("This folder is empty."),196,244,560,19,Muted)->SetJustification(ETextJustify::Center);
+    C=Layer(TEXT("InboxPane"),185,108,583,452);
+    C->SetVisibility(ESlateVisibility::Visible);
+    auto* Inbox=C;
+    Rect(TEXT("InboxPaper"),0,0,583,411,White);
+    Label(TEXT("MsgCount"),TEXT("1 message"),4,417,240,16,Muted);
+    auto* Row=MakeButton(TEXT("BirthdayButton"),0,0,583,55,Paper);
+    auto Style=Row->GetStyle();
+    Style.Hovered=FSlateColorBrush(FLinearColor(.5,.74,1));
+    Row->SetStyle(Style);
+    Label(TEXT("Sender"),TEXT("Kiwi University"),42,12,190,18,Ink,TEXT("Bold"));
+    Label(TEXT("Subject"),TEXT("Happy Birthday!"),250,12,320,18,Ink,TEXT("Bold"));
+    Rect(TEXT("RowEdge"),0,55,583,2,Rule);
+    C=Layer(TEXT("UnreadMark"),12,20,15,15,true);
+    Rect(TEXT("UnreadDot"),0,0,15,15,Blue);
+    C=Inbox;
+    C=Layer(TEXT("BirthdayLetter"),0,60,583,351);
+    Rect(TEXT("MessageHead"),0,0,583,92,FLinearColor(.92,.94,.98));
+    Label(TEXT("MessageFrom"),TEXT("From:"),16,10,86,17,Muted);
+    Label(TEXT("Address"),TEXT("no-reply@kiwi.edu"),94,9,330,17,Ink,TEXT("Bold"));
+    Label(TEXT("MessageTo"),TEXT("To:"),16,49,85,17,Muted);
+    Label(TEXT("Recipient"),TEXT("User 01 <user01@mail.com>"),94,49,420,17,Ink);
+    Label(TEXT("BirthdayDate"),TEXT(""),419,9,149,18,Navy,TEXT("Bold"))->SetJustification(ETextJustify::Right);
+    Rect(TEXT("LetterRule"),0,92,583,2,Rule);
+    Label(TEXT("Greeting"),TEXT("Happy 18th Birthday!"),24,107,540,24,Ink,TEXT("Bold"));
+    Label(TEXT("BirthdayWish"),TEXT("We hope you get a break from classes"),24,161,540,18,Ink);
+    Label(TEXT("WishEnd"),TEXT("to celebrate with friends today."),24,195,540,18,Ink);
+    Label(TEXT("Signature"),TEXT("Kiwi University Student Services"),24,248,540,17,Navy,TEXT("Bold"));
+    Rect(TEXT("NoticeRule"),24,294,535,2,Paper);
+    Label(TEXT("AutoNotice"),TEXT("Automated message. Please do not reply."),24,305,540,15,Muted);
+    C=Desktop;
     Rect(TEXT("Taskbar"),0,626,960,94,Blue);
     Rect(TEXT("TaskbarEdge"),0,626,960,5,FLinearColor(.13,.4,1));
-    Label(TEXT("RunningApp"),TEXT("Safe code - Notepad"),620,653,321,21,White);
+
     C=CRT;
     MakeButton(TEXT("ExitButton"),23,642,262,63,FLinearColor(.005,.042,.39));
     Rect(TEXT("PowerRim"),31,648,50,50,White);
@@ -169,7 +320,8 @@ static void StudyLoginLayout(UWidgetBlueprint* W)
 static UWidgetBlueprint* StudyLoginWidget()
 {
     auto* Safe=LoadClass<AActor>(nullptr,TEXT("/Game/Gameplay/CodeSafe/BP_CodeSafe.BP_CodeSafe_C"));
-    if(!Safe)return nullptr;
+    auto* Library=LoadClass<UObject>(nullptr,TEXT("/Script/RE01.StudyBirthday"));
+    if(!Safe || !Library)return nullptr;
     auto* W=CastChecked<UWidgetBlueprint>(Blueprint(TEXT("WBP_StudyLogin"),UUserWidget::StaticClass(),true,TEXT("/Game/Props/StudyPC/")));
     StudyLoginLayout(W);
     Var(W,TEXT("MoveInput"),UEdGraphSchema_K2::PC_String,TEXT(""));
@@ -233,9 +385,9 @@ static UWidgetBlueprint* StudyLoginWidget()
         Schema()->TrySetDefaultObject(*Pin(Find,TEXT("ActorClass")),Safe);Find->PinDefaultValueChanged(Pin(Find,TEXT("ActorClass")));
         auto* Ref=PureCast(B,Safe,Pin(Find,TEXT("ReturnValue")),1920,380);
         auto* Read=B.Get(TEXT("CorrectCode"),2240,380,Safe);Link(Ref->GetCastResultPin(),Pin(Read,TEXT("self")));
-        auto* Display=B.Call(UKismetTextLibrary::StaticClass(),TEXT("Conv_StringToText"),2530,380);
-        Wire(Read,TEXT("CorrectCode"),Display,TEXT("InString"));
-        auto* Write=SafeWidgetText(B,TEXT("SafeCode"),TEXT(""),Pin(Find,TEXT("then")),2810,0);
+        auto* Display=B.Call(Library,TEXT("BirthdayStamp"),2530,380);
+        Wire(Read,TEXT("CorrectCode"),Display,TEXT("Code"));
+        auto* Write=SafeWidgetText(B,TEXT("BirthdayDate"),TEXT(""),Pin(Find,TEXT("then")),2810,0);
         Wire(Display,TEXT("ReturnValue"),Write,TEXT("InText"));
         auto* Reveal=B.Call(UWidget::StaticClass(),TEXT("SetVisibility"),3150,0);Exec(Write,Reveal);
         Wire(B.Get(TEXT("Desktop"),3120,230),TEXT("Desktop"),Reveal,TEXT("self"));
@@ -256,14 +408,46 @@ static UWidgetBlueprint* StudyLoginWidget()
     }
     {
         FGraph E{W,EventsGraph};
-        for(int i=0;i<2;++i)
+        int EventY=0;
+        auto Clicked=[&](const TCHAR* Name)
         {
-            auto* Click=E.Add<UK2Node_ComponentBoundEvent>(0,i*280);
-            Click->InitializeComponentBoundEventParams(FindFProperty<FObjectProperty>(W->SkeletonGeneratedClass,i?TEXT("ExitButton"):TEXT("VerifyButton")),
+            EventY+=320;
+            auto* Click=E.Add<UK2Node_ComponentBoundEvent>(0,EventY);
+            Click->InitializeComponentBoundEventParams(FindFProperty<FObjectProperty>(W->SkeletonGeneratedClass,Name),
                 FindFProperty<FMulticastDelegateProperty>(UButton::StaticClass(),TEXT("OnClicked")));
             Click->AllocateDefaultPins();
-            Exec(Click,E.SelfCall(i?TEXT("LeaveScreen"):TEXT("VerifyMove"),420,i*280));
+            return Click;
+        };
+        auto SetVisible=[&](UEdGraphNode* From,const TCHAR* Name,const TCHAR* State)
+        {
+            int X=From->NodePosX+400;
+            auto* Change=E.Call(UWidget::StaticClass(),TEXT("SetVisibility"),X,EventY);
+            Exec(From,Change);
+            Wire(E.Get(Name,X,EventY+190),Name,Change,TEXT("self"));
+            Value(Change,TEXT("InVisibility"),State);
+            return Change;
+        };
+        auto* Verify=Clicked(TEXT("VerifyButton"));
+        Exec(Verify,E.SelfCall(TEXT("VerifyMove"),420,EventY));
+        auto* Leave=Clicked(TEXT("ExitButton"));
+        Exec(Leave,E.SelfCall(TEXT("LeaveScreen"),420,EventY));
+        auto* Mail=SetVisible(Clicked(TEXT("MailButton")),TEXT("ChatWindow"),TEXT("Collapsed"));
+        SetVisible(Mail,TEXT("MailWindow"),TEXT("Visible"));
+        auto* Chat=SetVisible(Clicked(TEXT("ChatButton")),TEXT("MailWindow"),TEXT("Collapsed"));
+        SetVisible(Chat,TEXT("ChatWindow"),TEXT("Visible"));
+        SetVisible(Clicked(TEXT("CloseMail")),TEXT("MailWindow"),TEXT("Collapsed"));
+        SetVisible(Clicked(TEXT("CloseChat")),TEXT("ChatWindow"),TEXT("Collapsed"));
+        for(const TCHAR* Folder:{TEXT("Inbox"),TEXT("Drafts"),TEXT("Sent"),TEXT("Trash")})
+        {
+            const FString Name=Folder;
+            UEdGraphNode* Tail=SetVisible(Clicked(*(Name+TEXT("Folder"))),TEXT("InboxPane"),
+                Name==TEXT("Inbox")?TEXT("Visible"):TEXT("Collapsed"));
+            for(const TCHAR* Item:{TEXT("Inbox"),TEXT("Drafts"),TEXT("Sent"),TEXT("Trash")})
+                Tail=SetVisible(Tail,*(FString(Item)+TEXT("Selection")),Name==Item?TEXT("HitTestInvisible"):TEXT("Collapsed"));
         }
+        auto* Read=SetVisible(Clicked(TEXT("BirthdayButton")),TEXT("UnreadBadge"),TEXT("Collapsed"));
+        auto* Mark=SetVisible(Read,TEXT("UnreadMark"),TEXT("Collapsed"));
+        SetVisible(Mark,TEXT("BirthdayLetter"),TEXT("HitTestInvisible"));
         FGraph B{W,Keys};
         auto* Result=MenuKeyResult(B);
         auto* Key=B.Call(UKismetInputLibrary::StaticClass(),TEXT("GetKey"),0,600);

@@ -200,8 +200,16 @@ static bool FusePanel(UBlueprint* BP,UClass* W,UClass* Computer)
     Link(Pin(Phase,TEXT("else")),Original);
     Exec(Phase,E.SelfCall(TEXT("RefreshFuseFocus"),-80,-440));
 
-    auto* Input=E.Add<UK2Node_InputKey>(-1030,1620);Input->InputKey=EKeys::E;Input->bConsumeInput=true;Input->AllocateDefaultPins();
+    // Use the cabinet's original E event. A press can enter only one phase.
+    UK2Node_InputKey* Input=nullptr;
+    for(UEdGraphNode* N:E.Graph->Nodes)
+        if(auto* K=Cast<UK2Node_InputKey>(N); K && K->InputKey==EKeys::E)Input=K;
+    if(!Input || Pin(Input,TEXT("Pressed"))->LinkedTo.Num()!=1)return false;
+    auto* OpenCabinet=Pin(Input,TEXT("Pressed"))->LinkedTo[0];
+    Pin(Input,TEXT("Pressed"))->BreakLinkTo(OpenCabinet);
+    Input->NodePosX=-1030;Input->NodePosY=1620;
     auto* Open=E.Branch(-460,1620);Wire(Input,TEXT("Pressed"),Open,TEXT("execute"));Wire(Ready,TEXT("ReturnValue"),Open,TEXT("Condition"));
+    Link(Pin(Open,TEXT("else")),OpenCabinet);
     auto* Refresh=E.SelfCall(TEXT("RefreshFuseFocus"),-180,1620);Exec(Open,Refresh);
     auto* Check=E.Call(UKismetMathLibrary::StaticClass(),TEXT("BooleanAND"),200,1900);
     Wire(E.Get(TEXT("bFocused"),-70,1920),TEXT("bFocused"),Check,TEXT("A"));

@@ -123,16 +123,16 @@ def tick(dt):
                 state['pc'].set_control_rotation(unreal.MathLibrary.find_look_at_rotation(camera,safe.get_actor_location()+unreal.Vector(-25,0,23)))
                 state.update(sub=1,ready=now+.65)
             elif state['sub']==1:
-                unreal.MenuValidationLibrary.set_player_key(state['pc'],'F',True);state.update(sub=2,ready=now+.15)
+                unreal.MenuValidationLibrary.set_player_key(state['pc'],'E',True);state.update(sub=2,ready=now+.15)
             elif state['sub']==2:
-                unreal.MenuValidationLibrary.set_player_key(state['pc'],'F',False);state.update(sub=3,ready=now+.5)
+                unreal.MenuValidationLibrary.set_player_key(state['pc'],'E',False);state.update(sub=3,ready=now+.5)
             elif state['sub'] in (3,4):
                 w=safe.get_editor_property('KeypadWidget')
                 assert w and w.is_in_viewport()
                 status=str(w.get_editor_property('StatusText').get_text())
-                assert status==('Enter the 4-digit code' if state['sub']==3 else 'Incorrect code. Try again.'),status
+                assert status==('Enter the 6-digit code' if state['sub']==3 else 'Incorrect code. Try again.'),status
                 capture('english_safe' if state['sub']==3 else 'wrong_code')
-                for k in (['One','Two','Three','Four'] if state['sub']==3 else ['Zero']*4)+['Enter']:
+                for k in (['One','Two','Three','Four'] if state['sub']==3 else ['Zero One Two Three Four Five Six Seven Eight Nine'.split()[int(d)] for d in safe.get_editor_property('CorrectCode')])+['Enter']:
                     unreal.MenuValidationLibrary.dispatch_widget_key(w,k)
                 state.update(sub=state['sub']+1,ready=now+.7)
             else:

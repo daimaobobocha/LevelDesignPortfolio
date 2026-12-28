@@ -3,7 +3,7 @@ import unreal,time,json,traceback,tempfile
 from pathlib import Path
 root=Path(unreal.Paths.convert_relative_path_to_full(unreal.Paths.project_dir()))
 gray='SafeGraybox' in unreal.SystemLibrary.get_command_line()
-report={'map':'LVL_LevelBuild_Graybox' if gray else 'LVL_LevelBuild','checks':[],'screenshots':[],'method':'Focused PIE begins at toolbox/safe. Real F and E input, UMG password events, normal walk from safe to garage.'}
+report={'map':'LVL_LevelBuild_Graybox' if gray else 'LVL_LevelBuild','checks':[],'screenshots':[],'method':'Focused PIE begins at toolbox/safe. Real E input, UMG password events, normal walk from safe to garage.'}
 shots=Path(tempfile.mkdtemp(prefix='RE01_SafeGarageKey_'))
 editor=unreal.get_editor_subsystem(unreal.LevelEditorSubsystem)
 state={'stage':0,'ready':0,'start':time.monotonic()}
@@ -24,7 +24,7 @@ def code(text):
 def capture(name):
     p=shots/(name+'.png');check('Capture '+name,unreal.MenuValidationLibrary.capture_gameplay_frame(state['player'],str(p)));report['screenshots'].append(str(p))
 def finish():
-    if 'pc' in state:key('F',False);key('E',False)
+    if 'pc' in state:key('E',False)
     unreal.unregister_slate_post_tick_callback(handle)
     (root/('Saved/CodeSafe/garage_key_test_'+report['map']+'.json')).write_text(json.dumps(report,indent=2),encoding='utf-8')
     editor.editor_request_end_play();unreal.EditorPythonScripting.set_keep_python_script_alive(False);unreal.SystemLibrary.quit_editor()
@@ -67,16 +67,18 @@ def tick(dt):
         elif s==5:
             key('E',False);check('E cannot collect through locked safe',present(world) and not state['garage'].get_editor_property('Unlocked?'))
             aim(state['safe'].get_actor_location()+unreal.Vector(-25,0,23));step(6)
-        elif s==6:key('F',True);step(7,.1)
-        elif s==7:key('F',False);step(8)
-        elif s==8:code('0000');step(9)
+        elif s==6:
+            # The locked door may already have intercepted E aimed at the key.
+            if not state['safe'].get_editor_property('bKeypadOpen'):key('E',True)
+            step(7,.1)
+        elif s==7:key('E',False);step(8)
+        elif s==8:code('000000');step(9)
         elif s==9:
             check('Wrong password leaves safe closed',not state['safe'].get_editor_property('bUnlocked'))
             check('Wrong password leaves key and garage locked',present(world) and not state['garage'].get_editor_property('Unlocked?'))
             unreal.MenuValidationLibrary.dispatch_widget_key(state['widget'],'Escape');step(10)
         elif s==10:key('E',True);step(11,.1)
-        elif s==11:key('E',False);check('Cancelled wrong code still cannot collect key',present(world) and not state['pickup'].get_editor_property('KeyCollected'));key('F',True);step(12,.1)
-        elif s==12:key('F',False);step(13)
+        elif s==11:key('E',False);check('Cancelled wrong code still cannot collect key',present(world) and not state['pickup'].get_editor_property('KeyCollected'));step(13)
         elif s==13:code(state['safe'].get_editor_property('CorrectCode'));step(14,.7)
         elif s==14:
             check('Session code unlocks safe and resumes game',state['safe'].get_editor_property('bUnlocked') and not unreal.GameplayStatics.is_game_paused(world))

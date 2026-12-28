@@ -1,4 +1,4 @@
-"""Disposable PIE checks of the taped electrical cabinet and existing F interactions."""
+"""Disposable PIE checks of the taped electrical cabinet and existing E interactions."""
 import unreal,time,json,traceback,tempfile
 from pathlib import Path
 root=Path(unreal.Paths.convert_relative_path_to_full(unreal.Paths.project_dir()))
@@ -19,7 +19,7 @@ def capture(name):
     path=shots/(name+'.png');check('Capture '+name,unreal.MenuValidationLibrary.capture_gameplay_frame(state['player'],str(path)));report['screenshots'].append(str(path))
 def finish():
     if 'pc' in state:
-        key('F',False);key('E',False)
+        key('E',False);key('F',False)
     unreal.unregister_slate_post_tick_callback(handle)
     (root/('Saved/ElectricalBox/interaction_'+report['map']+'.json')).write_text(json.dumps(report,indent=2),encoding='utf-8')
     editor.editor_request_end_play();unreal.EditorPythonScripting.set_keep_python_script_alive(False);unreal.SystemLibrary.quit_editor()
@@ -45,21 +45,21 @@ def tick(dt):
             check('Door cover attached to movable hinge',parts['FrontCover'].get_attach_parent()==parts['PanelHinge'])
             state['movement'].disable_movement();move(1600,-25);step(1)
         elif s==1:aim();step(2)
-        elif s==2:check('Beyond two metres hides prompt',not focused());key('F',True);step(3,.1)
-        elif s==3:key('F',False);check('Distant F cannot open panel',closed());move(1815,-25);step(4)
+        elif s==2:check('Beyond two metres hides prompt',not focused());key('E',True);step(3,.1)
+        elif s==3:key('E',False);check('Distant E cannot open panel',closed());move(1815,-25);step(4)
         elif s==4:state['pc'].set_control_rotation(unreal.Rotator(pitch=0,yaw=180,roll=0));step(5)
-        elif s==5:check('Looking away hides prompt',not focused());key('F',True);step(6,.1)
-        elif s==6:key('F',False);check('Looking-away F cannot open panel',closed());move(2070,-25);step(7)
+        elif s==5:check('Looking away hides prompt',not focused());key('E',True);step(6,.1)
+        elif s==6:key('E',False);check('Looking-away E cannot open panel',closed());move(2070,-25);step(7)
         elif s==7:aim();step(8)
-        elif s==8:check('Wall blocks panel interaction',not focused());key('F',True);step(9,.1)
-        elif s==9:key('F',False);check('F through wall cannot open panel',closed());move(1815,-25);step(10)
+        elif s==8:check('Wall blocks panel interaction',not focused());key('E',True);step(9,.1)
+        elif s==9:key('E',False);check('E through wall cannot open panel',closed());move(1815,-25);step(10)
         elif s==10:aim();step(11,1.5)
         elif s==11:
-            check('Nearby aim shows press F to open',focused() and state['parts']['InteractionText'].is_visible() and str(state['parts']['InteractionText'].text)=='press F to open')
-            capture('yellow_tape_closed');key('E',True);step(12,.1)
-        elif s==12:key('E',False);check('E does not open electrical cabinet',closed());key('F',True);step(13,.12)
+            check('Nearby aim shows press E to open',focused() and state['parts']['InteractionText'].is_visible() and str(state['parts']['InteractionText'].text)=='press E to open')
+            capture('yellow_tape_closed');key('F',True);step(12,.1)
+        elif s==12:key('F',False);check('F does not open electrical cabinet',closed());key('E',True);step(13,.12)
         elif s==13:
-            key('F',False);check('Actual F starts opening',not closed())
+            key('E',False);check('Actual E starts opening',not closed())
             check('Both tapes disappear on opening',all(not state['parts']['YellowTape'+str(i)].is_visible() for i in range(2)))
             angle=state['box'].get_editor_property('OpenAngle');check('Hinge animates rather than instantly snapping',0<angle<105)
             step(14,.7)
@@ -69,14 +69,14 @@ def tick(dt):
             check('Opening does not pause game',not unreal.GameplayStatics.is_game_paused(world))
             check('Opening does not unlock either nearby door',not state['door'].get_editor_property('Unlocked?') and not state['garage'].get_editor_property('Unlocked?'))
             check('Door and garage IDs remain distinct',state['door'].get_editor_property('DoorIndex')==0 and state['garage'].get_editor_property('DoorIndex')==2)
-            capture('panel_open_inside');key('F',True);step(15,.1)
-        elif s==15:key('F',False);check('Repeated F keeps panel open',not closed());move(1750,410);step(16)
+            capture('panel_open_inside');key('E',True);step(15,.1)
+        elif s==15:key('E',False);check('Repeated E keeps panel open',not closed());move(1750,410);step(16)
         elif s==16:aim(state['safe'].get_actor_location()+unreal.Vector(-25,0,25));step(17)
-        elif s==17:key('F',True);step(18,.1)
-        elif s==18:key('F',False);step(19)
+        elif s==17:key('E',True);step(18,.1)
+        elif s==18:key('E',False);step(19)
         elif s==19:
             widget=state['safe'].get_editor_property('KeypadWidget')
-            check('Existing safe still opens its keypad using F',widget is not None and widget.is_in_viewport() and unreal.GameplayStatics.is_game_paused(world))
+            check('Existing safe still opens its keypad using E',widget is not None and widget.is_in_viewport() and unreal.GameplayStatics.is_game_paused(world))
             unreal.MenuValidationLibrary.dispatch_widget_key(widget,'Escape');step(20)
         elif s==20:
             check('Safe closes and resumes normally',not unreal.GameplayStatics.is_game_paused(world))

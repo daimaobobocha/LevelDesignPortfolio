@@ -57,7 +57,7 @@ static int32 GenerateElectricalBoxInteraction()
     Cube(TEXT("MainBreaker"),FVector(7,-10,-26),FVector(5,17,9),Black);
     Cube(TEXT("MainBreakerHandle"),FVector(10,-10,-25),FVector(3,11,3),Red);
     for(int I=0;I<4;++I)Cube(*FString::Printf(TEXT("WireRun%d"),I),FVector(4.5,18-I*2,-24),FVector(1,1,17),I%2?Blue:Red);
-    SafeTextComponent(BP,Root,TEXT("InteractionText"),TEXT("press F to open"),FVector(22,0,46),4.2);
+    SafeTextComponent(BP,Root,TEXT("InteractionText"),TEXT("press E to open"),FVector(22,0,46),4.2);
     auto* Prompt=CastChecked<UTextRenderComponent>(SCS->FindSCSNode(TEXT("InteractionText"))->ComponentTemplate);Prompt->SetVisibility(false);Prompt->SetMobility(EComponentMobility::Static);
     Var(BP,TEXT("bOpened"),UEdGraphSchema_K2::PC_Boolean,TEXT("false"));
     Var(BP,TEXT("bFocused"),UEdGraphSchema_K2::PC_Boolean,TEXT("false"));
@@ -82,7 +82,7 @@ static int32 GenerateElectricalBoxInteraction()
         auto* Set=E.Set(TEXT("OpenAngle"),1000,0);Wire(Gate,TEXT("then"),Set,TEXT("execute"));Wire(Interp,TEXT("ReturnValue"),Set,TEXT("OpenAngle"));
         auto* Rot=E.Call(UKismetMathLibrary::StaticClass(),TEXT("MakeRotator"),1250,400);Wire(Set,TEXT("Output_Get"),Rot,TEXT("Yaw"));
         auto* Ref=E.Get(TEXT("PanelHinge"),1250,700);auto* Turn=E.Call(USceneComponent::StaticClass(),TEXT("K2_SetRelativeRotation"),1500,0);Exec(Set,Turn);Wire(Ref,TEXT("PanelHinge"),Turn,TEXT("self"));Wire(Rot,TEXT("ReturnValue"),Turn,TEXT("NewRotation"));
-        auto* Input=E.Add<UK2Node_InputKey>(0,1000);Input->InputKey=EKeys::F;Input->bConsumeInput=true;Input->AllocateDefaultPins();auto* Call=E.SelfCall(TEXT("TryOpenPanel"),250,1000);Wire(Input,TEXT("Pressed"),Call,TEXT("execute"));
+        auto* Input=E.Add<UK2Node_InputKey>(0,1000);Input->InputKey=EKeys::E;Input->bConsumeInput=true;Input->AllocateDefaultPins();auto* Call=E.SelfCall(TEXT("TryOpenPanel"),250,1000);Wire(Input,TEXT("Pressed"),Call,TEXT("execute"));
     }
     FBlueprintEditorUtils::MarkBlueprintAsStructurallyModified(BP);if(!Compile(BP))return 5;
     auto* CDO=BP->GeneratedClass->GetDefaultObject<AActor>();CDO->PrimaryActorTick.bCanEverTick=true;CDO->PrimaryActorTick.bStartWithTickEnabled=true;CDO->PrimaryActorTick.TickInterval=.016f;

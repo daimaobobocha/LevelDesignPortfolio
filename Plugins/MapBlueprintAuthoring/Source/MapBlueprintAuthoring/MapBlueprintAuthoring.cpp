@@ -83,6 +83,7 @@ int32 UMapBlueprintAuthoringCommandlet::Main(const FString& Params)
     if (Params.Contains(TEXT("NamedKeyPrompts"))) { extern int32 GenerateKeyNames(); return GenerateKeyNames(); }
     if (Params.Contains(TEXT("MapKnowledge"))) { extern int32 GenerateMapKnowledge(); return GenerateMapKnowledge(); }
     if (Params.Contains(TEXT("DoorHandleReveal"))) { extern int32 GenerateDoorHandleReveal(); return GenerateDoorHandleReveal(); }
+    if (Params.Contains(TEXT("InteractionKey"))) { extern int32 GenerateInteractionKey(); return GenerateInteractionKey(); }
     if (Params.Contains(TEXT("FusePower"))) { extern int32 GenerateFusePower(); return GenerateFusePower(); }
     if (Params.Contains(TEXT("StudyLogin"))) { extern int32 GenerateStudyLogin(); return GenerateStudyLogin(); }
     if (Params.Contains(TEXT("StudyPower"))) { extern int32 GenerateStudyPower(); return GenerateStudyPower(); }

@@ -437,8 +437,10 @@ static UBlueprint* InputBlueprint(UWidgetBlueprint* Widget)
 #include "GenerateFusePower.inl"
 #include "GenerateStudyLogin.inl"
 #include "GenerateStudyPower.inl"
+#include "GenerateInteractionKey.inl"
 }
 
+int32 GenerateInteractionKey() { return MapAuthoring::BuildInteractionKey(); }
 int32 GenerateFusePower() { return MapAuthoring::BuildFusePower(); }
 int32 GenerateStudyLogin() { return MapAuthoring::BuildStudyLogin(); }
 int32 GenerateStudyPower() { return MapAuthoring::BuildStudyPower(); }
