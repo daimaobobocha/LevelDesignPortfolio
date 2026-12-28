@@ -21,6 +21,11 @@ def verify(world,p):
     box=one('BP_Toolbox_C')
     panel=one('BP_ElectricalBox_C')
     computer=one('BP_StudyComputer_C')
+    safe=one('BP_CodeSafe_C')
+    code=safe.get_editor_property('CorrectCode')
+    assert len(code)==4 and code.isdigit() and code!='0000',code
+    monitor=computer.get_component_by_class(u.WidgetComponent)
+    fill=[a for a in actors if a.actor_has_tag('UpstairsPowerFill')]
     first='PanelFirst' in u.SystemLibrary.get_command_line()
     prefix=level+('_panel_' if first else '_box_')
     parts={c.get_name():c for c in panel.get_components_by_class(u.SceneComponent)}
@@ -60,10 +65,13 @@ def verify(world,p):
     assert len(upstairs)>0 and not any(c.is_visible() for c in upstairs)
     assert not state('bHasFuse') and not state('bFuseInstalled') and not parts['FuseCartridge'].is_visible()
     assert not parts['ServiceLight'].is_visible()
-    y=panel.get_actor_location().y
+    assert not monitor.is_visible()
+    assert fill and all(a.get_editor_property('hidden') for a in fill)
+    normal=panel.get_actor_forward_vector()
     target=panel.get_actor_location()
     def visit_panel():
-        yield from move(1815,y)
+        near=target+normal*123
+        yield from move(near.x,near.y)
         yield from aim(target)
     def open_panel():
         yield from visit_panel()
@@ -77,6 +85,8 @@ def verify(world,p):
         capture('required')
         assert parts['ServiceLight'].is_visible()
         assert prompt.is_visible() and 'Fuse required' in str(prompt.text)
+        yield from aim(parts['FuseHolder'].get_world_location())
+        assert prompt.is_visible()
         assert not state('bFuseInstalled')
     def study(label):
         yield from move(565,1215,598.15)
@@ -105,11 +115,13 @@ def verify(world,p):
     yield from aim(target+u.Vector(0,0,180))
     yield from press('E')
     assert not state('bFuseInstalled') and not prompt.is_visible()
-    yield from move(1650,y)
+    far=target+normal*300
+    yield from move(far.x,far.y)
     yield from aim(target)
     yield from press('E')
     assert not state('bFuseInstalled') and not prompt.is_visible()
     yield from visit_panel()
+    yield from aim(parts['FuseHolder'].get_world_location())
     yield from press('E')
     yield from wait(.3)
     capture('powered')
@@ -120,6 +132,8 @@ def verify(world,p):
     assert all(c.is_visible() for c in upstairs)
     assert all(c.get_collision_enabled()==u.CollisionEnabled.NO_COLLISION for c in dark)
     assert computer.get_editor_property('bPowerRestored')
+    assert monitor.is_visible() and all(not a.get_editor_property('hidden') for a in fill)
+    assert safe.get_editor_property('CorrectCode')==code
     yield from press('E')
     yield from press('F')
     yield from wait(1.25)
@@ -169,6 +183,9 @@ def verify(world,p):
         u.log('READ_PASS '+level)
     yield from move(590,1072,598.15)
     yield from aim(u.MathLibrary.transform_location(computer.get_actor_transform(),u.Vector(0,20.7,24.5)))
+    yield from wait(.6)
+    capture('lit_monitor')
+    assert monitor.get_user_widget_object() and not u.GameplayStatics.is_game_paused(world)
     yield from press('E')
     # Login pauses world time, so UI checks advance by rendered frames.
     def frames(count=8):
@@ -195,7 +212,7 @@ def verify(world,p):
     def check_code():
         assert screen.get_editor_property('bAuthenticated')
         assert screen.get_editor_property('Desktop').is_visible()
-        assert str(screen.get_editor_property('SafeCode').text)=='0000'
+        assert str(screen.get_editor_property('SafeCode').text)==code
     u.log('FUSE focus '+str(screen.has_keyboard_focus()))
     key('G','One','H','One','Enter')
     yield from frames()
@@ -233,20 +250,40 @@ def verify(world,p):
     yield from check_exit()
     # Keyboard bindings normalize letters. Exercise the raw input on fresh login
     # widgets as well, so the previous successful login cannot mask a failure.
-    for move in ('E1F1','e1F1','E1f1','e1f1'):
+    for notation in ('E1F1','e1F1','E1f1','e1f1'):
         # Create is BlueprintInternalUseOnly and has no Python convenience wrapper.
         screen=u.get_default_object(u.WidgetLibrary).call_method('Create',args=(world,screen.get_class(),pc))
         screen.add_to_viewport(250)
         yield from frames(2)
         assert not screen.get_editor_property('bAuthenticated')
-        for letter in move:
+        for letter in notation:
             screen.call_method('TypeMove',args=(letter,))
-        assert screen.get_editor_property('MoveInput')==move
+        assert screen.get_editor_property('MoveInput')==notation
         screen.call_method('VerifyMove')
         yield from frames(2)
         check_code()
         screen.remove_from_parent()
-        u.log('FUSE login accepted '+move)
+        u.log('FUSE login accepted '+notation)
+    front=safe.get_actor_location()+safe.get_actor_forward_vector()*145
+    yield from move(front.x,front.y)
+    yield from aim(u.MathLibrary.transform_location(safe.get_actor_transform(),u.Vector(25,0,23)))
+    assert safe.get_editor_property('bFocused')
+    u.MenuValidationLibrary.set_player_key(pc,'F',True)
+    yield from frames(4)
+    u.MenuValidationLibrary.set_player_key(pc,'F',False)
+    yield from frames()
+    keypad=safe.get_editor_property('KeypadWidget')
+    assert keypad.is_in_viewport()
+    for attempt in ('0000',code):
+        for digit in attempt:
+            assert u.MenuValidationLibrary.click_widget_button(keypad,'Digit'+digit)
+        assert u.MenuValidationLibrary.click_widget_button(keypad,'SubmitButton')
+        yield from frames()
+        assert safe.get_editor_property('bUnlocked')==(attempt==code)
+    yield from wait(.8)
+    assert not u.GameplayStatics.is_game_paused(world)
+    capture('safe_open')
+    u.log('POWER same code unlocked safe '+code)
     u.log('FUSE PASS '+prefix+' '+str(out))
 def end():
     u.unregister_slate_post_tick_callback(handle)

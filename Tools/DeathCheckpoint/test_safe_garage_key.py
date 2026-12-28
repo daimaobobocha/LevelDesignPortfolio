@@ -18,7 +18,7 @@ def present(world):return any(a.get_name()=='BP_Key_C_1' for a in unreal.Gamepla
 def code(text):
     widget=state['safe'].get_editor_property('KeypadWidget');state['widget']=widget
     check('Password keypad is open',widget is not None and widget.is_in_viewport())
-    names={'0':'Zero','1':'One','2':'Two','3':'Three','4':'Four'}
+    names=dict(zip('0123456789','Zero One Two Three Four Five Six Seven Eight Nine'.split()))
     for digit in text:unreal.MenuValidationLibrary.dispatch_widget_key(widget,names[digit])
     unreal.MenuValidationLibrary.dispatch_widget_key(widget,'Enter')
 def capture(name):
@@ -69,7 +69,7 @@ def tick(dt):
             aim(state['safe'].get_actor_location()+unreal.Vector(-25,0,23));step(6)
         elif s==6:key('F',True);step(7,.1)
         elif s==7:key('F',False);step(8)
-        elif s==8:code('1234');step(9)
+        elif s==8:code('0000');step(9)
         elif s==9:
             check('Wrong password leaves safe closed',not state['safe'].get_editor_property('bUnlocked'))
             check('Wrong password leaves key and garage locked',present(world) and not state['garage'].get_editor_property('Unlocked?'))
@@ -77,9 +77,9 @@ def tick(dt):
         elif s==10:key('E',True);step(11,.1)
         elif s==11:key('E',False);check('Cancelled wrong code still cannot collect key',present(world) and not state['pickup'].get_editor_property('KeyCollected'));key('F',True);step(12,.1)
         elif s==12:key('F',False);step(13)
-        elif s==13:code('0000');step(14,.7)
+        elif s==13:code(state['safe'].get_editor_property('CorrectCode'));step(14,.7)
         elif s==14:
-            check('0000 unlocks safe and resumes game',state['safe'].get_editor_property('bUnlocked') and not unreal.GameplayStatics.is_game_paused(world))
+            check('Session code unlocks safe and resumes game',state['safe'].get_editor_property('bUnlocked') and not unreal.GameplayStatics.is_game_paused(world))
             hinge=next(c for c in state['safe'].get_components_by_class(unreal.SceneComponent) if c.get_name()=='DoorHinge')
             check('Safe door is physically open',abs(hinge.relative_rotation.yaw)>90)
             check('Opening safe alone does not grant garage key',present(world) and not state['garage'].get_editor_property('Unlocked?'))

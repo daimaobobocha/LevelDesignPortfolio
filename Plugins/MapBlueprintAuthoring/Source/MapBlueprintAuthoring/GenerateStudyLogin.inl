@@ -150,7 +150,7 @@ static void StudyLoginLayout(UWidgetBlueprint* W)
     Rect(TEXT("MenuBar"),171,229,618,49,FLinearColor(.87,.85,.75));
     Label(TEXT("Menus"),TEXT("File     Edit     Format     View     Help"),193,236,586,20,Ink);
     Rect(TEXT("Page"),171,278,618,234,White);
-    auto* Code=Label(TEXT("SafeCode"),TEXT("0000"),184,327,592,79,Ink,TEXT("Bold"));
+    auto* Code=Label(TEXT("SafeCode"),TEXT(""),184,327,592,79,Ink,TEXT("Bold"));
     Code->SetJustification(ETextJustify::Center);
     Rect(TEXT("Taskbar"),0,626,960,94,Blue);
     Rect(TEXT("TaskbarEdge"),0,626,960,5,FLinearColor(.13,.4,1));
@@ -168,6 +168,8 @@ static void StudyLoginLayout(UWidgetBlueprint* W)
 
 static UWidgetBlueprint* StudyLoginWidget()
 {
+    auto* Safe=LoadClass<AActor>(nullptr,TEXT("/Game/Gameplay/CodeSafe/BP_CodeSafe.BP_CodeSafe_C"));
+    if(!Safe)return nullptr;
     auto* W=CastChecked<UWidgetBlueprint>(Blueprint(TEXT("WBP_StudyLogin"),UUserWidget::StaticClass(),true,TEXT("/Game/Props/StudyPC/")));
     StudyLoginLayout(W);
     Var(W,TEXT("MoveInput"),UEdGraphSchema_K2::PC_String,TEXT(""));
@@ -226,8 +228,17 @@ static UWidgetBlueprint* StudyLoginWidget()
         Wire(B.Get(TEXT("MateMove"),400,515),TEXT("MateMove"),Match,TEXT("B"));
         auto* Gate=B.Branch(1000,0);Link(Start(B),Pin(Gate,TEXT("execute")));Wire(Match,TEXT("ReturnValue"),Gate,TEXT("Condition"));
         auto* Unlock=B.Set(TEXT("bAuthenticated"),1280,0);Exec(Gate,Unlock);Value(Unlock,TEXT("bAuthenticated"),TEXT("true"));
-        auto* Reveal=B.Call(UWidget::StaticClass(),TEXT("SetVisibility"),1590,0);Exec(Unlock,Reveal);
-        Wire(B.Get(TEXT("Desktop"),1560,230),TEXT("Desktop"),Reveal,TEXT("self"));
+        // The placed safe owns the session code. Reopening the PC never rolls a new one.
+        auto* Find=B.Call(UGameplayStatics::StaticClass(),TEXT("GetActorOfClass"),1610,0);Exec(Unlock,Find);
+        Schema()->TrySetDefaultObject(*Pin(Find,TEXT("ActorClass")),Safe);Find->PinDefaultValueChanged(Pin(Find,TEXT("ActorClass")));
+        auto* Ref=PureCast(B,Safe,Pin(Find,TEXT("ReturnValue")),1920,380);
+        auto* Read=B.Get(TEXT("CorrectCode"),2240,380,Safe);Link(Ref->GetCastResultPin(),Pin(Read,TEXT("self")));
+        auto* Display=B.Call(UKismetTextLibrary::StaticClass(),TEXT("Conv_StringToText"),2530,380);
+        Wire(Read,TEXT("CorrectCode"),Display,TEXT("InString"));
+        auto* Write=SafeWidgetText(B,TEXT("SafeCode"),TEXT(""),Pin(Find,TEXT("then")),2810,0);
+        Wire(Display,TEXT("ReturnValue"),Write,TEXT("InText"));
+        auto* Reveal=B.Call(UWidget::StaticClass(),TEXT("SetVisibility"),3150,0);Exec(Write,Reveal);
+        Wire(B.Get(TEXT("Desktop"),3120,230),TEXT("Desktop"),Reveal,TEXT("self"));
         Value(Reveal,TEXT("InVisibility"),TEXT("Visible"));
         auto* Clear=B.Set(TEXT("MoveInput"),1280,620);Wire(Gate,TEXT("else"),Clear,TEXT("execute"));Value(Clear,TEXT("MoveInput"),TEXT(""));
         auto* Update=B.SelfCall(TEXT("RefreshMove"),1590,620);Exec(Clear,Update);

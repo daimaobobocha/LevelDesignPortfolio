@@ -37,6 +37,8 @@
 #include "Components/CanvasPanelSlot.h"
 #include "Components/CapsuleComponent.h"
 #include "Components/Image.h"
+#include "Components/WidgetComponent.h"
+#include "Engine/PointLight.h"
 #include "Components/ScaleBox.h"
 #include "Components/SizeBox.h"
 #include "Components/TextBlock.h"
@@ -434,10 +436,12 @@ static UBlueprint* InputBlueprint(UWidgetBlueprint* Widget)
 #include "GenerateStudyComputer.inl"
 #include "GenerateFusePower.inl"
 #include "GenerateStudyLogin.inl"
+#include "GenerateStudyPower.inl"
 }
 
 int32 GenerateFusePower() { return MapAuthoring::BuildFusePower(); }
 int32 GenerateStudyLogin() { return MapAuthoring::BuildStudyLogin(); }
+int32 GenerateStudyPower() { return MapAuthoring::BuildStudyPower(); }
 int32 GenerateStudyComputerInteraction() { return MapAuthoring::BuildStudyComputerInteraction(); }
 
 int32 FixMapProjection()

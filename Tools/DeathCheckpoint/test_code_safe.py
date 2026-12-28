@@ -16,7 +16,7 @@ def press_f(s):unreal.MenuValidationLibrary.set_player_key(state['pc'],'F',True)
 def key(k):check('Widget handled '+k,unreal.MenuValidationLibrary.dispatch_widget_key(state['widget'],k))
 def button(k):check('Button binding '+k,unreal.MenuValidationLibrary.click_widget_button(state['widget'],k))
 def code():return state['widget'].get_editor_property('EnteredCode')
-def aim():state['pc'].set_control_rotation(unreal.MathLibrary.find_look_at_rotation(state['camera'].get_camera_location(),state['safe'].get_actor_location()+unreal.Vector(-25,0,23)))
+def aim():state['pc'].set_control_rotation(unreal.MathLibrary.find_look_at_rotation(state['camera'].get_camera_location(),unreal.MathLibrary.transform_location(state['safe'].get_actor_transform(),unreal.Vector(25,0,23))))
 def finish():
     if 'pc' in state:unreal.MenuValidationLibrary.set_player_key(state['pc'],'F',False)
     if 'pc' in state:unreal.MenuValidationLibrary.set_player_key(state['pc'],'W',False)
@@ -44,16 +44,18 @@ def tick(dt):
             safes=[a for a in actors if a.get_class().get_name()=='BP_CodeSafe_C'];check('Exactly one living-room safe',len(safes)==1)
             safe=safes[0]
             state.update(player=player,safe=safe,pc=unreal.GameplayStatics.get_player_controller(world,0),camera=unreal.GameplayStatics.get_player_camera_manager(world,0),hinge=next(c for c in safe.get_components_by_class(unreal.SceneComponent) if c.get_name()=='DoorHinge'))
-            check('Safe starts locked with 0000',not safe.get_editor_property('bUnlocked') and safe.get_editor_property('CorrectCode')=='0000')
+            state['pin']=safe.get_editor_property('CorrectCode')
+            check('Safe starts locked with random code',not safe.get_editor_property('bUnlocked') and len(state['pin'])==4 and state['pin'].isdigit() and state['pin']!='0000')
             player.get_component_by_class(unreal.CharacterMovementComponent).disable_movement()
             player.set_actor_location(unreal.Vector(1550,410,298.15),False,True);step(1)
         elif s==1:aim();step(2)
         elif s==2:press_f(3)
         elif s==3:
             check('F beyond 2m does not open keypad',not state['safe'].get_editor_property('bKeypadOpen'))
-            player.set_actor_location(unreal.Vector(1740,410,298.15),False,True);step(4)
+            near=state['safe'].get_actor_location()+state['safe'].get_actor_forward_vector()*145
+            player.set_actor_location(unreal.Vector(near.x,near.y,298.15),False,True);step(4)
         elif s==4:
-            state['pc'].set_control_rotation(unreal.Rotator(pitch=0,yaw=180,roll=0));step(5)
+            state['pc'].set_control_rotation(state['safe'].get_actor_rotation());step(5)
         elif s==5:press_f(6)
         elif s==6:
             check('Looking away does not open keypad',not state['safe'].get_editor_property('bKeypadOpen'));aim();step(7)
@@ -65,7 +67,7 @@ def tick(dt):
             check('Game paused and cursor shown',unreal.GameplayStatics.is_game_paused(world) and state['pc'].show_mouse_cursor)
             check('English prompt',str(state['widget'].get_editor_property('StatusText').get_text())=='Enter the 4-digit code')
             check('Initial input empty',code()=='');capture('keypad_empty')
-            key('One');key('Two');key('Three');key('Four');key('Five');check('Input capped at four digits',code()=='1234')
+            key('Zero');key('Zero');key('Zero');key('Zero');key('Five');check('Input capped at four digits',code()=='0000')
             key('Enter');step(9)
         elif s==9:
             check('Wrong code keeps box locked and clears input',not state['safe'].get_editor_property('bUnlocked') and code()=='')
@@ -81,10 +83,12 @@ def tick(dt):
         elif s==11:
             state['widget']=state['safe'].get_editor_property('KeypadWidget');check('Can reopen after cancel',state['widget'].is_in_viewport() and code()=='')
             button('Digit0');button('Digit0');button('BackButton');check('Back button works',code()=='0')
-            key('NumPadZero');key('Zero');button('Digit0');check('Correct four-zero entry',code()=='0000');capture('code_entered')
+            button('ClearButton')
+            for digit in state['pin']:button('Digit'+digit)
+            check('Correct four-digit entry',code()==state['pin']);capture('code_entered')
             button('SubmitButton');step(12)
         elif s==12:
-            check('0000 unlocks safe',state['safe'].get_editor_property('bUnlocked'))
+            check('Session code unlocks safe',state['safe'].get_editor_property('bUnlocked'))
             check('Safe door swings open',abs(state['hinge'].get_editor_property('relative_rotation').yaw)>90)
             check('Success closes UI and resumes',not state['widget'].is_in_viewport() and not unreal.GameplayStatics.is_game_paused(world) and not state['pc'].show_mouse_cursor)
             capture('safe_open');press_f(13)
