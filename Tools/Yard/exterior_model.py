@@ -33,7 +33,7 @@ def wall(side,k,l,r,b,t,windows=(),door=None):
     if l<r:block(*panel(1,l,r,b,t,2))
 
 wall('W',0,-900,1500,200,460,[-550,-70,570,1050],240)
-wall('E',2000,-260,1500,200,460,door=150)
+wall('E',2000,-260,1500,200,460,[-140,410],door=150)
 wall('N',1500,-2,2002,200,460)
 wall('S',-900,-2,640,200,460)
 wall('W',640,-1140,-900,200,460)
@@ -46,7 +46,7 @@ wall('W',700,-1300,-1200,500,800)
 wall('S',-1300,698,2002,500,800)
 wall('E',2000,-1300,860,500,800)
 wall('S',860,2000,2142,500,800)
-wall('E',2140,860,1700,500,800)
+wall('E',2140,860,1700,500,800,[1120,1480])
 wall('N',1700,798,2142,500,800,[960,1450,1950])
 wall('N',1500,-202,800,500,800,[210,610],-50)
 wall('W',800,1500,1700,500,800,door=1580)
@@ -82,24 +82,6 @@ block(-205,2305,-1405,1805,820.9,827)
 for i in range(4):
     block(-320.8+30*i,-290.8+30*i,139.5,360.5,100,120.6+20*i)
     block(-322+30*i,-291+30*i,139,361,117+20*i,120.8+20*i)
-# Concrete finish on the existing paving, with the original expansion gaps.
-for i in range(11):
-    a=1984+i*130.5
-    for j in range(4):
-        p,q=j/2-1+.002,(j+1)/2-1-.002
-        corners=[(a,p),(a,q),(a+129.8,q),(a+129.8,p)]
-        points=[(x,700-f*(330-144*min(1,max(0,(x-2300)/880))),103.24) for x,f in corners]
-        m.solid(points,[(0,1,2,3)],'FFFFFF')
-for i in range(10):
-    y=240-(i+1)*65
-    block(2460,2620,y+1 if i<9 else -428,y+64,103.45,103.76)
-for i in range(12):
-    x=-1286+68*i
-    block(x-32.75,x+32.75,1049.25,1190.75,103.25,103.59)
-for i in range(14):
-    y=1192-36.25*(2*i+1)
-    block(-500.75,-359.25,y-35,y+35,103.25,103.59)
-block(-356.75,-283.25,179.25,320.75,103.25,103.59)
 # Hardscape beneath the separate lawns. Keep clear of the garage interior.
 for a,b,c,d in [(-1520,0,-1650,2030),(1984,3620,-1650,2030),(0,1984,1500,2030),(0,1984,-1650,-1140),(0,640,-1140,-900)]:
     block(a,b,c,d,99.4,100.26)
@@ -110,5 +92,29 @@ block(-22,22,-22,22,24,31)
 block(-22,22,-22,22,331,342)
 block(-26,26,-26,26,342,360)
 m.asset('SM_PorchColumn')
+
+# Front windows, centered in a 40 cm wall. Local -X faces into the room.
+oak='875538'
+edge='AA7951'
+shadow='412D24'
+paint='C9BEA2'
+for s in (-1,1):
+    m.box(-1,s*68,0,42,4,120,oak)
+    m.box(-22,s*70,0,4,9,124,edge)
+    m.box(-24.4,s*72,0,1,2,124,oak)
+    m.box(1,0,s*57,42,132,6,oak)
+    m.box(5,s*63,0,12,6,108,shadow)
+    m.box(5,0,s*51,12,120,6,shadow)
+    m.box(5,s*63,0,14,4,104,paint)
+    m.box(5,0,s*51,14,122,4,paint)
+m.box(-22,0,62,4,152,7,edge)
+m.box(-24,0,64,2,156,3,oak)
+m.box(-16,0,-53,31,160,4,edge)
+m.box(-21,0,-57,3,149,4,oak)
+m.box(5,0,0,11,4,98,paint)
+for s in (-1,1):
+    m.box(5,s*31,16,10,58,3.5,paint)
+    m.box(5,s*31,14,8,58,1,shadow)
+m.asset('SM_FrontWindow')
 
 

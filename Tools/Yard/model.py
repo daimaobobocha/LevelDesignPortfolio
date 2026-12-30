@@ -122,7 +122,7 @@ def wrought(gate):
             handle(5*s,95)
             for z in (32,139):box(s*(half-2),-3,z,8,6,9,gold)
 
-def steel(gate):
+def steel(gate,crawl=False):
     edge=W/2-7
     half=edge-6
     for x in (-edge,edge):
@@ -133,17 +133,34 @@ def steel(gate):
     for s in [-1,1]:
         width=half-1 if gate else half
         cx=s*half/2
-        box(cx,0,86,width,3,162,green)
+        if crawl:
+            # Shorn corrugated steel. Torn edges sit just outside the clear UCX opening.
+            cuts=[(0,115),(9,116),(12,112),(19,118),(28,114),(36,117),
+                  (44,112),(51,111),(53,96),(52,79),(56,71),(52,59),
+                  (54,41),(51,24),(55,5),(half,5),(half,167),(0,167)]
+            pts=[(s*x,z+(3 if s<0 and 0<x<45 else 0)) for x,z in cuts]
+            if s<0:pts.reverse()
+            prism(pts,0,3,green)
+            for face in (-1,1):
+                for a,b in zip(pts,pts[1:]):
+                    if max(abs(a[0]),abs(b[0]))<=56:
+                        rod(a,b,face*1.6,1.8,.55,'985B36')
+            box(s*(half+54)/2,0,7,half-54,10,8,dark)
+            box(s*54,0,7,1.2,10.2,8.3,rust)
+        else:box(cx,0,86,width,3,162,green)
         n=18 if gate else 11
         for i in range(n):
             x=s*(i+.5)*half/n
-            box(x,0,86,4.6,7,158,rng.choice(['426762','3B605D','40645D','345B59']))
-            for z in (15,157):dot(x,-3.8,z,.8,'90A39B')
+            low=(111+(i*7+int(s))%8) if crawl and i<6 else 7
+            box(x,0,(165+low)/2,4.6,7,165-low,rng.choice(['426762','3B605D','40645D','345B59']))
+            if low>7:box(x,0,low,4.65,7.1,1.6,rust)
+            for z in (15,157):
+                if z>=low:dot(x,-3.8,z,.8,'90A39B')
             if rng.random()<.55:
                 length=rng.uniform(4,27)
                 prism([(x-1,161),(x,161-length),(x+.6,161)],-3.63,.2,rust)
             box(x,0,182,2,3,29,iron)
-        for z in (7,165,198):box(cx,0,z,width,10,8,dark)
+        for z in ((165,198) if crawl else (7,165,198)):box(cx,0,z,width,10,8,dark)
         if gate:
             for x in (s*4,s*(half-4)):box(x,0,101,7,11,194,iron)
             rod((s*8,158),(s*(half-8),13),-5,7,3,'243E3C')
@@ -152,19 +169,29 @@ def steel(gate):
             handle(7*s,93)
             for k in range(3):box(s*(half-15),-5,115+k*7,12,3,3,'E6AC49')
 
-def asset(name):
+def asset(name, gravel_start=None, tint=None):
     mesh=bpy.data.meshes.new(name)
     mesh.from_pydata(verts,[],faces)
     mesh.update()
+    if gravel_start is not None:
+        from gravel import TILE
+        x,y={'SM_FrontyardGround':(2300,1390),'SM_BackyardGround':(-1320,1200),
+             'SM_RoadApproach':(0,0)}[name]
+        mesh.materials.append(material)
+        mesh.materials.append(bpy.data.materials.new('Gravel'))
     paint=mesh.color_attributes.new(name='Paint',type='BYTE_COLOR',domain='CORNER')
     uv=mesh.uv_layers.new(name='Planar')
     for f,c in zip(mesh.polygons,colors):
         color=tuple(int(c[i:i+2],16)/255 for i in (0,2,4))+(1.,)
         drop=max(range(3),key=lambda i:abs(f.normal[i]))
+        gravel_face=gravel_start is not None and f.index>=gravel_start
+        if gravel_face:f.material_index=1
         for i in f.loop_indices:
-            paint.data[i].color_srgb=color
             v=mesh.vertices[mesh.loops[i].vertex_index].co
-            uv.data[i].uv=(v[(drop+1)%3]/100,v[(drop+2)%3]/100)
+            paint.data[i].color_srgb=tint(v,color) if tint else color
+            if gravel_face:
+                uv.data[i].uv=((v.x+x)/TILE,(v.y+y)/TILE)
+            else:uv.data[i].uv=(v[(drop+1)%3]/100,v[(drop+2)%3]/100)
     verts.clear();faces.clear();colors.clear()
     obj=bpy.data.objects.new(name,mesh)
     bpy.context.collection.objects.link(obj)
@@ -174,7 +201,7 @@ def asset(name):
     bpy.ops.export_scene.fbx(filepath=str(out/(name+'.fbx')),use_selection=True,
         object_types={'MESH'},axis_forward='-Y',axis_up='Z',apply_unit_scale=True,
         colors_type='SRGB',use_triangles=True,mesh_smooth_type='FACE',bake_anim=False)
-    mesh.materials.append(material)
+    if gravel_start is None:mesh.materials.append(material)
     return obj
 
 material=bpy.data.materials.new('Paint')

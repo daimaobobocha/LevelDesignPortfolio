@@ -12,8 +12,9 @@ for m in maps:shutil.copy2(root/'Content'/(m+'.umap'),backup/(m+'.umap'))
 cube=u.load_asset('/Engine/BasicShapes/Cube')
 grid=u.load_asset('/Game/LevelPrototyping/Materials/MI_PrototypeGrid_Gray')
 steel=u.load_asset('/Game/Props/Yard/SM_Fence_Steel')
+crawl=u.load_asset('/Game/Props/Yard/SM_Fence_Steel_Crawl')
 wood=u.load_asset('/Game/Props/Yard/SM_Fence_Cedar')
-assert cube and grid and steel and wood
+assert cube and grid and steel and wood and crawl
 # Fill the fence returns left by the former railings. Keep the two door approaches.
 parts={
     'Front landing':(cube,2150,150,150,0,(3,2.4,1)),
@@ -22,7 +23,7 @@ parts={
     'Wood south':(wood,-100,-1200,100,0,(200/240,1,1)),
     'Wood south turn':(wood,-8,-1046,100,90,(292/240,1,1)),
     'Steel north':(steel,2141,1790,100,180,(318/240,1,1)),
-    'Steel north turn':(steel,1990,1641.25,100,-90,(282.5/240,1,1)),
+    'Steel north turn':(crawl,1990,1641.25,100,-90,(282.5/240,1,1)),
     'Steel south':(steel,2160,-1390,100,0,(280/240,1,1)),
     'Steel south turn':(steel,2028,-1261.25,100,-90,(242.5/240,1,1)),
 }
@@ -71,6 +72,7 @@ def trim(w):
         a.set_actor_scale3d(u.Vector(*scale))
         c=a.static_mesh_component
         c.modify()
+        if c.static_mesh!=mesh:c.set_editor_property('static_mesh',mesh)
         c.set_collision_profile_name('BlockAll')
         if mesh==cube:c.set_material(0,grid)
 
