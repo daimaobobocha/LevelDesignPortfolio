@@ -37,6 +37,20 @@ private:
     TWeakObjectPtr<AActor> Highlighted;
     TWeakObjectPtr<UBoxComponent> Barrier;
     TWeakObjectPtr<UBoxComponent> SpawnBarrier;
+    TWeakObjectPtr<AActor> FenceCover;
+    UPROPERTY(Transient)
+    TSubclassOf<APawn> BalconyEnemyClass;
+    TWeakObjectPtr<APawn> BalconyEnemy;
+    void TryBalconyAmbush(APawn& Player);
+    void FollowHallway(const APawn& Player);
+    TSharedPtr<SWidget> CrouchHint;
+    double CrouchHintEnd=0;
+    void ArmCrouchTrigger(AActor& Cover, APawn& Player);
+    UFUNCTION()
+    void OnCrouchEntry(UPrimitiveComponent* Trigger, AActor* Other, UPrimitiveComponent* OtherComponent,
+                       int32 BodyIndex, bool bFromSweep, const FHitResult& Hit);
+    void ShowCrouchHint(UPrimitiveComponent& Trigger);
+    void SetViewportHint(TSharedPtr<SWidget>& Widget, bool bShow, const TCHAR* Text);
     TSharedPtr<SWidget> Hint;
     void SetHint(bool bShow);
     void SetFocus(AActor* Target);

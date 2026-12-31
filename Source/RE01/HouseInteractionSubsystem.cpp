@@ -8,9 +8,11 @@
 #include "Engine/World.h"
 #include "EngineUtils.h"
 #include "Fonts/CompositeFont.h"
+#include "GameFramework/CharacterMovementComponent.h"
 #include "GameFramework/Pawn.h"
 #include "GameFramework/PlayerController.h"
 #include "Kismet/GameplayStatics.h"
+#include "Kismet/KismetSystemLibrary.h"
 #include "Materials/MaterialInterface.h"
 #include "UObject/ConstructorHelpers.h"
 #include "Widgets/SOverlay.h"
@@ -59,6 +61,9 @@ void UHouseInteractionSubsystem::OnWorldBeginPlay(UWorld& World)
     for(TActorIterator<AActor> It(&World);It;++It)
     {
         if(It->GetClass()->GetFName()==TEXT("BP_CheckpointStart_C"))Start=*It;
+        if(It->GetClass()->GetFName()==TEXT("BP_FenceCover_C"))FenceCover=*It;
+        // The downstairs patrol can despawn before the player reaches the stairs.
+        if(It->ActorHasTag(TEXT("LivingRoomPatrol")))BalconyEnemyClass=It->GetClass();
         TInlineComponentArray<UTextRenderComponent*> Labels(*It);
         for(auto* Label:Labels)
             if(AimPrompts.Contains(Label->GetFName()))Prompts.Add(Label);
@@ -118,35 +123,124 @@ void UHouseInteractionSubsystem::SetFocus(AActor* Target)
 
 void UHouseInteractionSubsystem::SetHint(bool bShow)
 {
-    if(Hint.IsValid()==bShow)return;
+    SetViewportHint(Hint,bShow,TEXT("里面太黑了"));
+}
+
+void UHouseInteractionSubsystem::SetViewportHint(TSharedPtr<SWidget>& Widget,bool bShow,const TCHAR* Text)
+{
+    if(Widget.IsValid()==bShow)return;
     auto* Viewport=GetWorld()->GetGameViewport();
     if(!bShow)
     {
-        if(Viewport)Viewport->RemoveViewportWidgetContent(Hint.ToSharedRef());
-        Hint.Reset();
+        if(Viewport)Viewport->RemoveViewportWidgetContent(Widget.ToSharedRef());
+        Widget.Reset();
         return;
     }
     if(!Viewport)return;
     static const auto Typeface=MakeShared<FCompositeFont>(FName(TEXT("Regular")),
         FPaths::EngineContentDir()/TEXT("Slate/Fonts/DroidSansFallback.ttf"),EFontHinting::Default,EFontLoadingPolicy::LazyLoad);
     const FSlateFontInfo Font(Typeface,28);
-    Hint=SNew(SOverlay).Visibility(EVisibility::HitTestInvisible)
+    Widget=SNew(SOverlay).Visibility(EVisibility::HitTestInvisible)
         +SOverlay::Slot().HAlign(HAlign_Center).VAlign(VAlign_Center).Padding(0,174,0,0)
-        [SNew(STextBlock).Text(FText::FromString(TEXT("里面太黑了"))).Font(Font).ColorAndOpacity(FLinearColor::White)
+        [SNew(STextBlock).Text(FText::FromString(Text)).Font(Font).ColorAndOpacity(FLinearColor::White)
             .ShadowOffset(FVector2D(2,2)).ShadowColorAndOpacity(FLinearColor::Black)];
-    Viewport->AddViewportWidgetContent(Hint.ToSharedRef(),70);
+    Viewport->AddViewportWidgetContent(Widget.ToSharedRef(),70);
+}
+
+void UHouseInteractionSubsystem::ArmCrouchTrigger(AActor& Cover,APawn& Player)
+{
+    FenceCover.Reset();
+    auto* Box=NewObject<UBoxComponent>(Effects->GetOwner(),TEXT("CrouchTrigger"));
+    Box->SetupAttachment(Effects.Get());
+    // Cover the opening and the last metre of the approach, clear of the E interaction at 1.5 m.
+    Box->SetWorldLocationAndRotation(Cover.GetActorLocation()+Cover.GetActorForwardVector()*35,Cover.GetActorRotation());
+    Box->InitBoxExtent(FVector(60,66,95));
+    Box->SetCanEverAffectNavigation(false);
+    Box->SetCollisionEnabled(ECollisionEnabled::QueryOnly);
+    Box->SetCollisionResponseToAllChannels(ECR_Ignore);
+    Box->SetCollisionResponseToChannel(ECC_Pawn,ECR_Overlap);
+    Box->SetGenerateOverlapEvents(true);
+    Box->RegisterComponent();
+    if(Box->IsOverlappingActor(&Player))ShowCrouchHint(*Box);
+    else Box->OnComponentBeginOverlap.AddDynamic(this,&UHouseInteractionSubsystem::OnCrouchEntry);
+}
+
+void UHouseInteractionSubsystem::OnCrouchEntry(UPrimitiveComponent* Trigger,AActor* Other,UPrimitiveComponent*,
+                                               int32,bool,const FHitResult&)
+{
+    if(Other && Other==UGameplayStatics::GetPlayerPawn(this,0))ShowCrouchHint(*Trigger);
+}
+
+void UHouseInteractionSubsystem::ShowCrouchHint(UPrimitiveComponent& Trigger)
+{
+    Trigger.DestroyComponent();
+    CrouchHintEnd=GetWorld()->GetTimeSeconds()+3.;
+    SetViewportHint(CrouchHint,true,TEXT("Press C to crouch"));
+}
+
+void UHouseInteractionSubsystem::TryBalconyAmbush(APawn& Player)
+{
+    // The two maps share the upstairs doorway centred at (-56,1481,610).
+    static const FBox Approach(FVector(-160,1250,530),FVector(0,1480,690));
+    if(!Approach.IsInsideOrOn(Player.GetActorLocation()))return;
+    const auto* Light=Player.FindComponentByClass<UDarkAreaFlashlightComponent>();
+    if(!Light || !Light->HasCollectedFlashlight())return;
+
+    // Spawn inside the door's enemy overlap volume so it immediately opens for the chase.
+    const FVector Balcony(-56,1548,600);
+    const FTransform Spawn((Player.GetActorLocation()-Balcony).GetSafeNormal2D().Rotation(),Balcony);
+    auto* Enemy=GetWorld()->SpawnActorDeferred<APawn>(BalconyEnemyClass,Spawn,nullptr,nullptr,
+        ESpawnActorCollisionHandlingMethod::AdjustIfPossibleButDontSpawnIfColliding);
+    if(!Enemy)return;
+    BalconyEnemyClass=nullptr; // Consume once per level, even if the chase ends.
+    Enemy->Tags.Add(TEXT("BalconyAmbush"));
+    UKismetSystemLibrary::SetBoolPropertyByName(Enemy,TEXT("bSpawnWarningEnabled"),false);
+    UKismetSystemLibrary::SetBoolPropertyByName(Enemy,TEXT("bDisappearWhenChaseLost"),true);
+    Enemy->AutoPossessAI=EAutoPossessAI::PlacedInWorldOrSpawned;
+    Enemy->FinishSpawning(Spawn);
+    BalconyEnemy=Enemy;
+    // Enter BP_Enemy_v2's normal chase state, also used by the RUN and audio managers.
+    UKismetSystemLibrary::SetBytePropertyByName(Enemy,TEXT("EnemyState"),2);
+    UKismetSystemLibrary::SetBoolPropertyByName(Enemy,TEXT("CanDetectPlayer"),true);
+    if(auto* Seen=FindFProperty<FNumericProperty>(Enemy->GetClass(),TEXT("LastSeenTime")))
+        Seen->SetFloatingPointPropertyValue(Seen->ContainerPtrToValuePtr<void>(Enemy),GetWorld()->GetTimeSeconds());
+}
+
+void UHouseInteractionSubsystem::FollowHallway(const APawn& Player)
+{
+    // The graybox balcony can lack a path across the sill. Walk the straight,
+    // visible stretch with normal pawn collision until path following takes over.
+    APawn* Enemy=BalconyEnemy.Get();
+    const FVector From=Enemy->GetActorLocation();
+    const FVector To=Player.GetActorLocation();
+    static const FBox Hall(FVector(-160,-180,530),FVector(15,1600,690));
+    if(!Hall.IsInsideOrOn(From) || !Hall.IsInsideOrOn(To) || To.Y>=From.Y-75)return;
+    const auto* Movement=Cast<UCharacterMovementComponent>(Enemy->GetMovementComponent());
+    if(!Movement || !Movement->GetLastUpdateRequestedVelocity().IsNearlyZero())return;
+    FCollisionQueryParams Query;
+    Query.AddIgnoredActor(Enemy);
+    Query.AddIgnoredActor(&Player);
+    if(!GetWorld()->LineTraceTestByChannel(From,To,ECC_Visibility,Query))
+        Enemy->AddMovementInput((To-From).GetSafeNormal2D());
 }
 
 void UHouseInteractionSubsystem::Tick(float)
 {
     auto* PC=GetWorld()->GetFirstPlayerController();
     APawn* Player=PC?PC->GetPawn():nullptr;
+    // BP_FenceCover releases its collision only after the sheet finishes moving.
+    if(Player && FenceCover.IsValid() && !FenceCover->GetActorEnableCollision())
+        ArmCrouchTrigger(*FenceCover.Get(),*Player);
+    if(CrouchHint && GetWorld()->GetTimeSeconds()>=CrouchHintEnd)
+        SetViewportHint(CrouchHint,false,nullptr);
     if(SpawnBarrier.IsValid() && Player && Player->GetActorLocation().X<PastRoadblockX)
     {
         SpawnBarrier->DestroyComponent();
         SpawnBarrier.Reset();
     }
     const bool bPlaying=Player && !PC->IsPaused() && PC->GetViewTarget()==Player;
+    if(bPlaying && BalconyEnemyClass)TryBalconyAmbush(*Player);
+    if(bPlaying && BalconyEnemy.IsValid())FollowHallway(*Player);
     AActor* Target=nullptr;
     if(bPlaying)
         for(const auto& Label:Prompts)
@@ -172,6 +266,7 @@ void UHouseInteractionSubsystem::Tick(float)
 
 void UHouseInteractionSubsystem::Deinitialize()
 {
+    SetViewportHint(CrouchHint,false,nullptr);
     SetHint(false);
     Super::Deinitialize();
 }
