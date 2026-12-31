@@ -16,6 +16,29 @@
 #include "Widgets/SOverlay.h"
 #include "Widgets/Text/STextBlock.h"
 
+namespace
+{
+    // Both driveways run toward -X. Allow the return trip once the player
+    // clears the timber barricade at X=6260 (Tools/Yard/road_layout.py).
+    constexpr double PastRoadblockX=6110.;
+
+    UBoxComponent* AddPawnBarrier(USceneComponent* Parent,FName Name,const FVector& Center,
+                                  const FVector& Extent,const FRotator& Rotation=FRotator::ZeroRotator)
+    {
+        auto* Box=NewObject<UBoxComponent>(Parent->GetOwner(),Name);
+        Box->SetupAttachment(Parent);
+        Box->SetWorldLocationAndRotation(Center,Rotation);
+        Box->InitBoxExtent(Extent);
+        Box->SetCanEverAffectNavigation(false);
+        Box->SetGenerateOverlapEvents(false);
+        Box->SetCollisionEnabled(ECollisionEnabled::QueryOnly);
+        Box->SetCollisionResponseToAllChannels(ECR_Ignore);
+        Box->SetCollisionResponseToChannel(ECC_Pawn,ECR_Block);
+        Box->RegisterComponent();
+        return Box;
+    }
+}
+
 UHouseInteractionSubsystem::UHouseInteractionSubsystem()
 {
     static ConstructorHelpers::FObjectFinder<UMaterialInterface> Material(TEXT("/Game/UI/Prompt/M_FocusOutline.M_FocusOutline"));
@@ -32,8 +55,10 @@ void UHouseInteractionSubsystem::OnWorldBeginPlay(UWorld& World)
     static const TSet<FName> AimPrompts={TEXT("KeyPromptText"),TEXT("InteractionText"),TEXT("FusePrompt"),
         TEXT("ScreenPrompt"),TEXT("ReadPrompt")};
     UStaticMeshComponent* Entrance=nullptr;
+    AActor* Start=nullptr;
     for(TActorIterator<AActor> It(&World);It;++It)
     {
+        if(It->GetClass()->GetFName()==TEXT("BP_CheckpointStart_C"))Start=*It;
         TInlineComponentArray<UTextRenderComponent*> Labels(*It);
         for(auto* Label:Labels)
             if(AimPrompts.Contains(Label->GetFName()))Prompts.Add(Label);
@@ -54,23 +79,20 @@ void UHouseInteractionSubsystem::OnWorldBeginPlay(UWorld& World)
     if(Outline)Post->Settings.AddBlendable(Outline,1.f);
     Post->RegisterComponent();
     Effects=Post;
+    // Anchor this to the placed checkpoint so turning around can't rotate the wall.
+    if(Start && Start->GetActorLocation().X>PastRoadblockX)
+    {
+        const FVector Forward=Start->GetActorForwardVector().GetSafeNormal2D();
+        SpawnBarrier=AddPawnBarrier(Post,TEXT("SpawnBarrier"),Start->GetActorLocation()-Forward*65.,
+                                    FVector(10,400,250),Forward.Rotation());
+    }
     if(!Entrance)
     {
         UE_LOG(LogTemp,Error,TEXT("Missing upstairs corridor door in %s"),*Level);
         return;
     }
     // Keep the blocker fixed in the opening when the leaf swings out.
-    auto* Box=NewObject<UBoxComponent>(Host,TEXT("FlashlightBarrier"));
-    Box->SetupAttachment(Post);
-    Box->SetWorldLocation(Entrance->GetComponentLocation());
-    Box->InitBoxExtent(FVector(6,73,115));
-    Box->SetCanEverAffectNavigation(false);
-    Box->SetGenerateOverlapEvents(false);
-    Box->SetCollisionEnabled(ECollisionEnabled::QueryOnly);
-    Box->SetCollisionResponseToAllChannels(ECR_Ignore);
-    Box->SetCollisionResponseToChannel(ECC_Pawn,ECR_Block);
-    Box->RegisterComponent();
-    Barrier=Box;
+    Barrier=AddPawnBarrier(Post,TEXT("FlashlightBarrier"),Entrance->GetComponentLocation(),FVector(6,73,115));
 }
 
 void UHouseInteractionSubsystem::SetFocus(AActor* Target)
@@ -119,6 +141,11 @@ void UHouseInteractionSubsystem::Tick(float)
 {
     auto* PC=GetWorld()->GetFirstPlayerController();
     APawn* Player=PC?PC->GetPawn():nullptr;
+    if(SpawnBarrier.IsValid() && Player && Player->GetActorLocation().X<PastRoadblockX)
+    {
+        SpawnBarrier->DestroyComponent();
+        SpawnBarrier.Reset();
+    }
     const bool bPlaying=Player && !PC->IsPaused() && PC->GetViewTarget()==Player;
     AActor* Target=nullptr;
     if(bPlaying)

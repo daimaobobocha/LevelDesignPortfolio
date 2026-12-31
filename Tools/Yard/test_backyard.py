@@ -14,15 +14,43 @@ def verify(world,p):
     pc=u.GameplayStatics.get_player_controller(world,0)
     cam=u.GameplayStatics.get_player_camera_manager(world,0)
     next(x for x in actors if x.get_class().get_name()=='BP_MenuInput_C').get_editor_property('MenuWidget').call_method('ResumeGame')
-    p.get_component_by_class(u.CharacterMovementComponent).disable_movement()
+    movement=p.get_component_by_class(u.CharacterMovementComponent)
     u.SystemLibrary.execute_console_command(world,'DisableAllScreenMessages')
     def uses(asset):
         return [a for a in actors if isinstance(a,u.StaticMeshActor) and a.static_mesh_component.static_mesh and a.static_mesh_component.static_mesh.get_name()==asset]
-    assert len(uses('SM_Fence_Cedar'))==23
+    assert len(uses('SM_Fence_Cedar'))==22
+    broken,=uses('SM_Fence_Cedar_Broken')
+    assert (broken.get_actor_location()-u.Vector(-100,1500,100)).length()<.1
+    pile,=uses('SM_BlackBinBags')
+    center,extent=pile.get_actor_bounds(False)
+    assert center.x+extent.x < -190 and center.y-extent.y > 1508
+    assert str(pile.static_mesh_component.get_collision_profile_name())=='NoCollision'
     gate,=uses('SM_Gate_CedarGarden')
     assert (gate.get_actor_location()-u.Vector(-1320,1120,100)).length()<.1
     assert len(uses('SM_BackyardGround'))==1
-    radius=p.get_component_by_class(u.CapsuleComponent).get_scaled_capsule_radius()
+    capsule=p.get_component_by_class(u.CapsuleComponent)
+    radius=capsule.get_scaled_capsule_radius()
+    for x in (-167,-14):
+        hit=u.SystemLibrary.line_trace_single(world,u.Vector(x,1560,210),u.Vector(x,1440,210),
+                u.TraceTypeQuery.TRACE_TYPE_QUERY1,False,[p],u.DrawDebugTrace.NONE,True)
+        assert hit and broken in hit.to_tuple(),x
+    def walk(x,y):
+        for _ in range(750):
+            pos=p.get_actor_location()
+            assert capsule.get_scaled_capsule_half_height()>90 and 190<pos.z<211,pos
+            delta=u.Vector(x-pos.x,y-pos.y,0)
+            if delta.length()<5:break
+            p.add_movement_input(delta/delta.length(),.8,True)
+            yield
+        else:raise AssertionError(('blocked by cedar',x,y,p.get_actor_location()))
+        movement.stop_movement_immediately()
+    p.set_actor_location(u.Vector(270,1600,199),False,True)
+    for _ in range(16):yield
+    route=[(270,1600),(-83,1600),(-83,1440),(-83,1150),(-428,1150)]
+    for path in (route,route[::-1]):
+        for target in path:yield from walk(*target)
+        u.log('WIN cedar standing passage '+level+' '+str(p.get_actor_location()))
+    movement.disable_movement()
     for start,end in [((-1180,1120),(-430,1120)),((-430,1120),(-430,250)),((-430,250),(-365,250))]:
         assert not u.SystemLibrary.capsule_trace_single(world,u.Vector(*start,198),u.Vector(*end,198),radius,92,
                 u.TraceTypeQuery.TRACE_TYPE_QUERY1,False,[p],u.DrawDebugTrace.NONE,True)

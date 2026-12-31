@@ -88,7 +88,8 @@ def import_part(name,finish=mat):
     tools.import_asset_tasks([task])
     mesh=assets.load_asset(folder+'/'+name)
     drive=name in ('SM_BackyardGround','SM_FrontyardGround','SM_RoadApproach')
-    assert mesh and len(mesh.get_editor_property('static_materials'))==(2 if drive else 1)
+    marked=name in ('SM_SilverSheet','SM_TimberWireBarrier')
+    assert mesh and (marked or len(mesh.get_editor_property('static_materials'))==(2 if drive else 1))
     if drive:
         gravel=gravel_material()
         assert gravel
@@ -97,6 +98,14 @@ def import_part(name,finish=mat):
         paint_index=slots.index('Paint')
         mesh.set_material(paint_index,finish)
         mesh.set_material(1-paint_index,gravel)
+    elif marked:
+        slots=[str(s.get_editor_property('material_slot_name')) for s in mesh.get_editor_property('static_materials')]
+        assert mesh.get_num_sections(0)==2 and 'Warning' in slots,slots
+        warning=assets.load_asset(folder+'/M_WarningPrint')
+        assert warning
+        # Older FBX imports can also retain a WorldGridMaterial slot.
+        for i,slot in enumerate(slots):
+            mesh.set_material(i,warning if slot=='Warning' else finish)
     else:mesh.set_material(0,finish)
     box=mesh.get_bounding_box()
 

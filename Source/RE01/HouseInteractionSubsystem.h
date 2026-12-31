@@ -36,6 +36,7 @@ private:
     TArray<TWeakObjectPtr<UTextRenderComponent>> Prompts;
     TWeakObjectPtr<AActor> Highlighted;
     TWeakObjectPtr<UBoxComponent> Barrier;
+    TWeakObjectPtr<UBoxComponent> SpawnBarrier;
     TSharedPtr<SWidget> Hint;
     void SetHint(bool bShow);
     void SetFocus(AActor* Target);

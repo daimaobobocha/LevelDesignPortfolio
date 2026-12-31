@@ -420,6 +420,7 @@ static UBlueprint* InputBlueprint(UWidgetBlueprint* Widget)
 #include "GenerateElectricalBoxInteraction.inl"
 #include "GenerateSafeKeyAndToolbox.inl"
 #include "GenerateToolboxInteraction.inl"
+#include "GenerateFenceCover.inl"
 #include "GenerateDeathCheckpoint.inl"
 #include "GenerateDeathShortcut.inl"
 #include "InspectEnemyPatrol.inl"
@@ -491,6 +492,7 @@ int32 GenerateElectricalBox() { return MapAuthoring::GenerateElectricalBox(); }
 int32 GenerateElectricalBoxInteraction() { return MapAuthoring::GenerateElectricalBoxInteraction(); }
 int32 GenerateSafeKeyAndToolbox() { return MapAuthoring::GenerateSafeKeyAndToolbox(); }
 int32 GenerateToolboxInteraction() { return MapAuthoring::GenerateToolboxInteraction(); }
+int32 GenerateFenceCover() { return MapAuthoring::GenerateFenceCover(); }
 
 int32 GenerateExploredMap()
 {

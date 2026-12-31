@@ -169,7 +169,7 @@ def steel(gate,crawl=False):
             handle(7*s,93)
             for k in range(3):box(s*(half-15),-5,115+k*7,12,3,3,'E6AC49')
 
-def asset(name, gravel_start=None, tint=None):
+def asset(name, gravel_start=None, tint=None, warning_start=None):
     mesh=bpy.data.meshes.new(name)
     mesh.from_pydata(verts,[],faces)
     mesh.update()
@@ -179,13 +179,16 @@ def asset(name, gravel_start=None, tint=None):
              'SM_RoadApproach':(0,0)}[name]
         mesh.materials.append(material)
         mesh.materials.append(bpy.data.materials.new('Gravel'))
+    if warning_start is not None:
+        mesh.materials.append(material)
+        mesh.materials.append(bpy.data.materials.new('Warning'))
     paint=mesh.color_attributes.new(name='Paint',type='BYTE_COLOR',domain='CORNER')
     uv=mesh.uv_layers.new(name='Planar')
     for f,c in zip(mesh.polygons,colors):
         color=tuple(int(c[i:i+2],16)/255 for i in (0,2,4))+(1.,)
         drop=max(range(3),key=lambda i:abs(f.normal[i]))
         gravel_face=gravel_start is not None and f.index>=gravel_start
-        if gravel_face:f.material_index=1
+        if gravel_face or (warning_start is not None and f.index>=warning_start):f.material_index=1
         for i in f.loop_indices:
             v=mesh.vertices[mesh.loops[i].vertex_index].co
             paint.data[i].color_srgb=tint(v,color) if tint else color
@@ -201,7 +204,7 @@ def asset(name, gravel_start=None, tint=None):
     bpy.ops.export_scene.fbx(filepath=str(out/(name+'.fbx')),use_selection=True,
         object_types={'MESH'},axis_forward='-Y',axis_up='Z',apply_unit_scale=True,
         colors_type='SRGB',use_triangles=True,mesh_smooth_type='FACE',bake_anim=False)
-    if gravel_start is None:mesh.materials.append(material)
+    if not mesh.materials:mesh.materials.append(material)
     return obj
 
 material=bpy.data.materials.new('Paint')

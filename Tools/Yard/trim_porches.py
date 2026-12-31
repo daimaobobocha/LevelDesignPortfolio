@@ -14,12 +14,13 @@ grid=u.load_asset('/Game/LevelPrototyping/Materials/MI_PrototypeGrid_Gray')
 steel=u.load_asset('/Game/Props/Yard/SM_Fence_Steel')
 crawl=u.load_asset('/Game/Props/Yard/SM_Fence_Steel_Crawl')
 wood=u.load_asset('/Game/Props/Yard/SM_Fence_Cedar')
-assert cube and grid and steel and wood and crawl
+broken=u.load_asset('/Game/Props/Yard/SM_Fence_Cedar_Broken')
+assert cube and grid and steel and wood and crawl and broken
 # Fill the fence returns left by the former railings. Keep the two door approaches.
 parts={
     'Front landing':(cube,2150,150,150,0,(3,2.4,1)),
     'Rear landing':(cube,-100,250,150,0,(2,2.6,1)),
-    'Wood north':(wood,-100,1500,100,180,(200/240,1,1)),
+    'Wood north':(broken,-100,1500,100,180,(200/240,1,1)),
     'Wood south':(wood,-100,-1200,100,0,(200/240,1,1)),
     'Wood south turn':(wood,-8,-1046,100,90,(292/240,1,1)),
     'Steel north':(steel,2141,1790,100,180,(318/240,1,1)),

@@ -3,6 +3,7 @@ from math import cos, sin, tau
 from random import Random
 from mathutils import Vector
 import model as m
+from warning_marks import tape,stop
 
 
 def build(export):
@@ -114,7 +115,17 @@ def build(export):
                 tube([p-delta,p+delta],.49,iron,4)
     tube(coil,.85,iron)
     tube([(0,-188,121),(0,188,121)],.88,iron)
+    # Fasten a plate on each face of the central trestle, clear of the wire.
+    for side in (-1,1):
+        m.box(side*32,0,110,45,12,13,'78614D')
+        m.box(side*55,0,116,7,11,77,'806C55')
+    warning_start=len(m.faces)
+    for side in (-1,1):
+        tape(-142,-81,111,107,side*11.8,10,8,16)
+        tape(143,103,111,109,side*11.8,10,6,8)
+        tape(138,68,47,44,side*58.3,10,9,14)
+        stop(side)
     # Leave room beside the obstacle. The collision shapes follow the feet,
     # projecting timber tips and coil without a full-depth invisible wall.
     export('SM_TimberWireBarrier',[(0,0,24,160,389,48),
-        (-27,0,70,161,384,53),(0,0,132,78,388,75)])
+        (-27,0,70,161,384,53),(0,0,132,78,388,75)],warning_start)

@@ -107,7 +107,7 @@ def grass_boxes():
                    math.hypot(b-a,yb-ya)/2+3,105,math.degrees(angle))
 
 
-def grass_collision(bp):
+def grass_collision(bp,boxes=grass_boxes,anchor=origin):
     sub=u.get_engine_subsystem(u.SubobjectDataSubsystem)
     lib=u.SubobjectDataBlueprintFunctionLibrary
     handles=sub.k2_gather_subobject_data_for_blueprint(bp)
@@ -115,7 +115,7 @@ def grass_collision(bp):
     root=next(h for h in handles if type(obj(h))==u.SceneComponent)
     existing={obj(h).get_name().split('_GEN_VARIABLE')[0]:h for h in handles
               if isinstance(obj(h),u.BoxComponent)}
-    for i,(x,y,ex,ey,yaw) in enumerate(grass_boxes()):
+    for i,(x,y,ex,ey,yaw) in enumerate(boxes()):
         name='GrassBlock%02d'%i
         h=existing.get(name)
         if h is None:
@@ -125,7 +125,7 @@ def grass_collision(bp):
             assert sub.rename_subobject(h,u.Text(name))
         c=obj(h)
         c.set_mobility(u.ComponentMobility.STATIC)
-        c.set_editor_property('relative_location',u.Vector(x-origin.x,y,145))
+        c.set_editor_property('relative_location',u.Vector(x-anchor.x,y-anchor.y,145))
         c.set_editor_property('relative_rotation',u.Rotator(yaw=yaw))
         c.set_box_extent(u.Vector(ex,ey,160),False)
         c.set_editor_property('hidden_in_game',True)
@@ -168,10 +168,9 @@ def mesh(kind):
     return sm
 
 
-def field_class(meshes):
-    name='BP_DrivewayWeeds'
+def field_class(meshes,name='BP_DrivewayWeeds',boxes=grass_boxes,anchor=origin):
     if assets.does_asset_exist(folder+'/'+name):
-        grass_collision(assets.load_asset(folder+'/'+name))
+        grass_collision(assets.load_asset(folder+'/'+name),boxes,anchor)
         return assets.load_blueprint_class(folder+'/'+name)
     factory=u.BlueprintFactory()
     factory.set_editor_property('parent_class',u.Actor)
@@ -195,13 +194,13 @@ def field_class(meshes):
         for prop in ('cast_shadow','generate_overlap_events','can_ever_affect_navigation',
                      'affect_distance_field_lighting'):
             c.set_editor_property(prop,False)
-    grass_collision(bp)
+    grass_collision(bp,boxes,anchor)
     return assets.load_blueprint_class(folder+'/'+name)
 
 
-def check(actor,patches):
+def check(actor,patches,box_layout=grass_boxes,anchor=origin):
     boxes=actor.get_components_by_class(u.BoxComponent)
-    assert len(boxes)==len(list(grass_boxes())),len(boxes)
+    assert len(boxes)==len(list(box_layout())),len(boxes)
     for c in boxes:
         assert c.get_collision_enabled()==u.CollisionEnabled.QUERY_ONLY
         assert c.get_collision_response_to_channel(u.CollisionChannel.ECC_PAWN)==u.CollisionResponseType.ECR_BLOCK
@@ -213,7 +212,7 @@ def check(actor,patches):
         assert c.get_instance_count()==len(patches[kind]),(kind,c.get_instance_count())
         assert str(c.get_collision_profile_name())=='NoCollision'
         for i in (0,len(patches[kind])//2,len(patches[kind])-1):
-            expected=patches[kind][i].translation+origin
+            expected=patches[kind][i].translation+anchor
             actual=c.get_instance_transform(i,True)
             assert (actual.translation-expected).length()<.1
             assert abs(actual.rotation.x)+abs(actual.rotation.y)<.001

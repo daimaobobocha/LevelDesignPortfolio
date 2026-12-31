@@ -14,8 +14,8 @@ rng=random.Random(7051)
 def box(x,y,z,w,d,h,c):
     m.box(x,-y,z,w,d,h,c)
 
-def export(name,hulls):
-    mesh=m.asset(name)
+def export(name,hulls,warning_start=None):
+    mesh=m.asset(name,warning_start=warning_start)
     # Export separate simple collision for the deck, posts and verge rail.
     bpy.ops.object.select_all(action='DESELECT')
     for i,(x,y,z,w,d,h) in enumerate(hulls):
