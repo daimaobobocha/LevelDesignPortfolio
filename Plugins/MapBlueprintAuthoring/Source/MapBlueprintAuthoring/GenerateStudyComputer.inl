@@ -65,9 +65,9 @@ static void StudyFocusGraph(UBlueprint* BP,UEdGraph* G)
     auto* Player=B.Call(UGameplayStatics::StaticClass(),TEXT("GetPlayerCharacter"),320,790);
     auto* Ignore=B.Add<UK2Node_MakeArray>(840,760);Ignore->AllocateDefaultPins();
     Wire(Player,TEXT("ReturnValue"),Ignore,TEXT("[0]"));
-    auto* Trace=B.Call(UKismetSystemLibrary::StaticClass(),TEXT("LineTraceSingle"),1320,0);
+    auto* Trace=B.Call(ItemAimClass(),TEXT("TraceItem"),1320,0);
     Exec(B.Entry(),Trace);Wire(Eye,TEXT("ReturnValue"),Trace,TEXT("Start"));Wire(End,TEXT("ReturnValue"),Trace,TEXT("End"));
-    Value(Trace,TEXT("TraceChannel"),TEXT("TraceTypeQuery1"));Value(Trace,TEXT("bIgnoreSelf"),TEXT("false"));
+
     Wire(Ignore,TEXT("Array"),Trace,TEXT("ActorsToIgnore"));
     auto* Hit=B.Call(UGameplayStatics::StaticClass(),TEXT("BreakHitResult"),1640,320);
     Wire(Trace,TEXT("OutHit"),Hit,TEXT("Hit"));

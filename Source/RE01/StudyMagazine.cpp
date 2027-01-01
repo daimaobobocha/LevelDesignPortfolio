@@ -1,4 +1,5 @@
 #include "StudyMagazine.h"
+#include "ItemAim.h"
 #include "Components/BoxComponent.h"
 #include "Components/TextRenderComponent.h"
 #include "Materials/MaterialInterface.h"
@@ -79,8 +80,7 @@ bool AStudyMagazine::CanRead(APlayerController* PC) const
     FRotator View;
     PC->GetPlayerViewPoint(Eye,View);
     FHitResult Hit;
-    FCollisionQueryParams Query(SCENE_QUERY_STAT(StudyMagazine),false,PC->GetPawn());
-    return GetWorld()->LineTraceSingleByChannel(Hit,Eye,Eye+View.Vector()*200,ECC_Visibility,Query)
+    return UItemAim::TraceItem(this,Eye,Eye+View.Vector()*200,{PC->GetPawn()},Hit)
         && Hit.GetComponent()==Target && Hit.ImpactNormal.Z>.9;
 }
 

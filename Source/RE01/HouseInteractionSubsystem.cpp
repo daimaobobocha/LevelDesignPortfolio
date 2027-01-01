@@ -1,6 +1,12 @@
 #include "HouseInteractionSubsystem.h"
 #include "CheckpointSession.h"
+#include "ItemAim.h"
+#include "Animation/BlendSpace.h"
+#include "Animation/AnimSingleNodeInstance.h"
+#include "Components/SkeletalMeshComponent.h"
+#include "GameFramework/Character.h"
 #include "StudyScreenState.h"
+#include "PasswordFeedback.h"
 #include "Blueprint/GameViewportSubsystem.h"
 #include "Blueprint/UserWidget.h"
 #include "Engine/GameInstance.h"
@@ -11,6 +17,7 @@
 #include "Components/StaticMeshComponent.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Engine/StaticMesh.h"
+#include "Engine/StaticMeshActor.h"
 #include "Components/TextRenderComponent.h"
 #include "Engine/GameViewportClient.h"
 #include "Engine/World.h"
@@ -29,10 +36,9 @@
 
 namespace
 {
-    // Both driveways run toward -X. Allow the return trip once the player
-    // clears the timber barricade at X=6260 (Tools/Yard/road_layout.py).
-    constexpr double PastRoadblockX=6110.;
-    constexpr double KitchenSightSeconds=5.;
+    // Identify the original driveway start before a retry moves the checkpoint.
+    constexpr double DrivewayStartMinX=6110.;
+    constexpr double KitchenSightSeconds=7.5;
 
     bool CanSeePursuer(APlayerController& PC,const APawn& Player,const APawn& Enemy)
     {
@@ -83,6 +89,8 @@ UHouseInteractionSubsystem::UHouseInteractionSubsystem()
     Outline=Material.Object;
     static ConstructorHelpers::FObjectFinder<UStaticMesh> Plane(TEXT("/Engine/BasicShapes/Plane.Plane"));
     static ConstructorHelpers::FObjectFinder<UMaterialInterface> Crosses(TEXT("/Game/Props/Yard/M_SpawnBoundary.M_SpawnBoundary"));
+    static ConstructorHelpers::FObjectFinder<UBlendSpace> Walk(TEXT("/Game/Characters/Mannequins/Anims/Unarmed/BS_Idle_Walk_Run.BS_Idle_Walk_Run"));
+    WalkBlend=Walk.Object;
     BoundaryPlane=Plane.Object;
     BoundaryMaterial=Crosses.Object;
 }
@@ -115,11 +123,6 @@ void UHouseInteractionSubsystem::CreateSpawnBarrier(const FVector& Start)
 void UHouseInteractionSubsystem::UpdateSpawnBarrier(const APawn& Player)
 {
     if(!SpawnBarrier.IsValid())return;
-    if(Player.GetActorLocation().X<PastRoadblockX)
-    {
-        RemoveSpawnBarrier();
-        return;
-    }
     auto* Signs=BoundarySigns.Get();
     auto* Fade=BoundaryFade.Get();
     if(!Signs || !Fade)return;
@@ -165,15 +168,6 @@ void UHouseInteractionSubsystem::UpdateSpawnBarrier(const APawn& Player)
     if(Elapsed>=FadeSeconds)Signs->SetVisibility(false);
 }
 
-void UHouseInteractionSubsystem::RemoveSpawnBarrier()
-{
-    if(BoundarySigns.IsValid())BoundarySigns->DestroyComponent();
-    BoundarySigns.Reset();
-    BoundaryFade.Reset();
-    if(SpawnBarrier.IsValid())SpawnBarrier->DestroyComponent();
-    SpawnBarrier.Reset();
-}
-
 void UHouseInteractionSubsystem::OnWorldBeginPlay(UWorld& World)
 {
     Super::OnWorldBeginPlay(World);
@@ -182,12 +176,43 @@ void UHouseInteractionSubsystem::OnWorldBeginPlay(UWorld& World)
     // Follow the existing distance, line-of-sight and inventory checks, including both panel stages.
     static const TSet<FName> AimPrompts={TEXT("KeyPromptText"),TEXT("InteractionText"),TEXT("FusePrompt"),
         TEXT("ScreenPrompt"),TEXT("ReadPrompt")};
-    UStaticMeshComponent* Entrance=nullptr;
     AActor* Start=nullptr;
     for(TActorIterator<AActor> It(&World);It;++It)
     {
         if(It->GetClass()->GetFName()==TEXT("BP_CheckpointStart_C"))Start=*It;
+        if(auto* MeshActor=Cast<AStaticMeshActor>(*It))
+        {
+            const UStaticMesh* Mesh=MeshActor->GetStaticMeshComponent()->GetStaticMesh();
+            if(Mesh && Mesh->GetFName()==TEXT("SM_Gate_Steel"))DrivewayGate=MeshActor;
+            if(MeshActor->ActorHasTag(TEXT("SaveTypewriter")))
+            {
+                Typewriter=MeshActor;
+                auto* Text=NewObject<UTextRenderComponent>(MeshActor,TEXT("SavePrompt"));
+                Text->SetupAttachment(MeshActor->GetRootComponent());
+                Text->SetRelativeLocation(FVector(0,0,46));
+                Text->SetText(FText::FromString(TEXT("Press E to save")));
+                Text->SetWorldSize(4.f);
+                Text->SetHorizontalAlignment(EHTA_Center);
+                Text->SetVerticalAlignment(EVRTA_TextCenter);
+                Text->SetTextMaterial(LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/UI/Prompt/M_DoorPromptText.M_DoorPromptText")));
+                Text->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+                Text->SetVisibility(false);
+                Text->RegisterComponent();
+                SavePrompt=Text;
+                Prompts.Add(Text);
+            }
+        }
         if(It->GetClass()->GetFName()==TEXT("BP_StudyComputer_C"))StudyComputer=*It;
+        if(It->GetClass()->GetFName()==TEXT("BP_ElectricalBox_C"))PowerPanel=*It;
+        if(It->GetClass()->GetFName()==TEXT("BP_Door_C") || It->GetClass()->GetFName()==TEXT("BP_Door_OneSide_C"))
+        {
+            TInlineComponentArray<UStaticMeshComponent*> Leaves(*It);
+            for(auto* Leaf:Leaves)if(Leaf->GetFName()==TEXT("Cube"))
+            {
+                if(Leaf->GetComponentLocation().Equals(FVector(1548,886,610),2.))BedroomLeaf=Leaf;
+                if(Leaf->GetComponentLocation().Equals(FVector(-56,1481,610),2.))BalconyLeaf=Leaf;
+            }
+        }
         if(It->GetClass()->GetFName()==TEXT("BP_CheckpointTrigger_C"))
             It->OnDestroyed.AddDynamic(this,&UHouseInteractionSubsystem::OnCheckpointConsumed);
         if(It->GetClass()->GetFName()==TEXT("BP_FenceCover_C"))FenceCover=*It;
@@ -200,11 +225,6 @@ void UHouseInteractionSubsystem::OnWorldBeginPlay(UWorld& World)
         TInlineComponentArray<UTextRenderComponent*> Labels(*It);
         for(auto* Label:Labels)
             if(AimPrompts.Contains(Label->GetFName()))Prompts.Add(Label);
-        if(It->GetClass()->GetFName()==TEXT("BP_Door_C") && It->GetActorLocation().Equals(FVector(360,-60,500),1))
-        {
-            TInlineComponentArray<UStaticMeshComponent*> Parts(*It);
-            for(auto* Part:Parts)if(Part->GetFName()==TEXT("Cube"))Entrance=Part;
-        }
     }
     Checkpoint=Start;
     if(auto* Viewport=UGameViewportSubsystem::Get(&World))
@@ -223,19 +243,17 @@ void UHouseInteractionSubsystem::OnWorldBeginPlay(UWorld& World)
     if(Outline)Post->Settings.AddBlendable(Outline,1.f);
     Post->RegisterComponent();
     Effects=Post;
-    if(Start && Start->GetActorLocation().X>PastRoadblockX)
+    if(Start && Start->GetActorLocation().X>DrivewayStartMinX)
         CreateSpawnBarrier(Start->GetActorLocation());
-    if(!Entrance)
-    {
-        UE_LOG(LogTemp,Error,TEXT("Missing upstairs corridor door in %s"),*Level);
-        return;
-    }
-    // Keep the blocker fixed in the opening when the leaf swings out.
-    Barrier=AddPawnBarrier(Post,TEXT("FlashlightBarrier"),Entrance->GetComponentLocation(),FVector(6,73,115));
 }
 
 void UHouseInteractionSubsystem::OnScreenRemoved(UWidget* Widget)
 {
+    if(Widget==PasswordScreen.Get())
+    {
+        PasswordScreen.Reset();
+        LastPasswordInput.Reset();
+    }
     AActor* Computer=StudyComputer.Get();
     if(Computer && Widget && Widget==FStudyScreenState::InteractiveWidget(*Computer))
         FStudyScreenState(*CastChecked<UUserWidget>(Widget)).DrawMonitor(*Computer);
@@ -262,11 +280,6 @@ void UHouseInteractionSubsystem::SetFocus(AActor* Target)
     Effects->bEnabled=Target!=nullptr;
 }
 
-void UHouseInteractionSubsystem::SetHint(bool bShow)
-{
-    SetViewportHint(Hint,bShow,TEXT("里面太黑了"));
-}
-
 void UHouseInteractionSubsystem::SetViewportHint(TSharedPtr<SWidget>& Widget,bool bShow,const TCHAR* Text)
 {
     if(Widget.IsValid()==bShow)return;
@@ -286,6 +299,64 @@ void UHouseInteractionSubsystem::SetViewportHint(TSharedPtr<SWidget>& Widget,boo
         [SNew(STextBlock).Text(FText::FromString(Text)).Font(Font).ColorAndOpacity(FLinearColor::White)
             .ShadowOffset(FVector2D(2,2)).ShadowColorAndOpacity(FLinearColor::Black)];
     Viewport->AddViewportWidgetContent(Widget.ToSharedRef(),70);
+}
+
+void UHouseInteractionSubsystem::UpdateTypewriter(APlayerController* PC)
+{
+    auto* Machine=Typewriter.Get();
+    auto* Prompt=SavePrompt.Get();
+    const double Now=GetWorld()->GetTimeSeconds();
+    if(SavedHint && (!PC || Now>=SavedHintEnd))SetViewportHint(SavedHint,false,nullptr);
+    if(!Machine || !Prompt)return;
+    if(!PC || SavedHint || FVector::DistSquared(PC->GetPawn()->GetActorLocation(),Machine->GetActorLocation())>FMath::Square(300.))
+    {
+        Prompt->SetVisibility(false);
+        return;
+    }
+    FVector Eye;
+    FRotator View;
+    PC->GetPlayerViewPoint(Eye,View);
+    FHitResult Hit;
+    const bool Focused=UItemAim::TraceItem(this,Eye,Eye+View.Vector()*150.,{PC->GetPawn()},Hit) && Hit.GetActor()==Machine;
+    Prompt->SetVisibility(Focused);
+    if(!Focused)return;
+    Prompt->SetWorldRotation((Eye-Prompt->GetComponentLocation()).Rotation());
+    if(PC->WasInputKeyJustPressed(EKeys::E) &&
+        GetWorld()->GetGameInstance()->GetSubsystem<UCheckpointSession>()->SaveAtTypewriter(*this,*PC->GetPawn(),*Machine))
+    {
+        Prompt->SetVisibility(false);
+        SavedHintEnd=Now+2.;
+        SetViewportHint(SavedHint,true,TEXT("Checkpoint saved"));
+    }
+}
+
+void UHouseInteractionSubsystem::UpdateGateHint(APlayerController* PC)
+{
+    if(!PC || !DrivewayGate.IsValid())
+    {
+        SetViewportHint(GateHint,false,nullptr);
+        SetViewportHint(MapHint,false,nullptr);
+        return;
+    }
+    const double Now=GetWorld()->GetTimeSeconds();
+    if(!bGateTried)
+    {
+        // Local X spans both leaves. Keep the trigger off the adjoining fence.
+        const FVector Local=DrivewayGate->GetActorTransform().InverseTransformPositionNoScale(
+            PC->GetPawn()->GetActorLocation());
+        const bool bNear=FMath::Abs(Local.X)<200 && FMath::Abs(Local.Y)<180 && Local.Z>0 && Local.Z<200;
+        if(!bNear || !PC->WasInputKeyJustPressed(EKeys::E))
+        {
+            SetViewportHint(GateHint,bNear,TEXT("Press E"));
+            return;
+        }
+        bGateTried=true;
+        GateLockedUntil=Now+2.;
+        MapHintUntil=GateLockedUntil+4.;
+        SetViewportHint(GateHint,false,nullptr);
+    }
+    SetViewportHint(GateHint,Now<GateLockedUntil,TEXT("locked"));
+    SetViewportHint(MapHint,Now>=GateLockedUntil && Now<MapHintUntil,TEXT("Press M to open the map"));
 }
 
 void UHouseInteractionSubsystem::ArmCrouchTrigger(AActor& Cover,APawn& Player)
@@ -317,6 +388,101 @@ void UHouseInteractionSubsystem::ShowCrouchHint(UPrimitiveComponent& Trigger)
     Trigger.DestroyComponent();
     CrouchHintEnd=GetWorld()->GetTimeSeconds()+3.;
     SetViewportHint(CrouchHint,true,TEXT("Press C to crouch"));
+}
+
+// A scripted sighting uses the patrol's appearance without starting its AI,
+// contact damage, chase music or checkpoint logic.
+void UHouseInteractionSubsystem::UpdatePowerWalk(APawn& Player,APlayerController& PC,float DeltaTime)
+{
+    // Main bedroom, gallery, stair landing, west hall and balcony (centimetres).
+    static const FVector Landing(530,-120,590);
+    static const FVector Path[]={
+        {1548,755,590},{550,755,590},Landing,
+        {-30,-120,590},{-30,1200,590},{-56,1595,590}
+    };
+    constexpr int32 LandingIndex=2;
+    constexpr double Speed=180.;
+    auto Passage=[&](AActor* Door,bool Open)
+    {
+        if(!Door)return;
+        if(auto* Event=Door->FindFunction(Open?TEXT("EnemyPassageOpen"):TEXT("EnemyPassageClose")))
+            Door->ProcessEvent(Event,nullptr);
+    };
+    auto OpenDoor=[&](UStaticMeshComponent* Leaf)
+    {
+        if(!Leaf || Leaf->GetCollisionEnabled()==ECollisionEnabled::NoCollision)return;
+        Passage(Leaf->GetOwner(),true);
+        WalkOpenedDoors.AddUnique(Leaf);
+    };
+    auto* Walker=PowerWalker.Get();
+    if(!bPowerWalkTriggered)
+    {
+        auto* Panel=PowerPanel.Get();
+        if(!Panel)return;
+        auto* Installed=FindFProperty<FBoolProperty>(Panel->GetClass(),TEXT("bFuseInstalled"));
+        if(!Installed || !Installed->GetPropertyValue_InContainer(Panel))return;
+        bPowerWalkTriggered=true;
+        auto* Model=BalconyEnemyClass ? Cast<ACharacter>(BalconyEnemyClass->GetDefaultObject()) : nullptr;
+        if(!Model || !BedroomLeaf.IsValid() || !BalconyLeaf.IsValid() || !WalkBlend)return;
+        FActorSpawnParameters Params;
+        Params.ObjectFlags|=RF_Transient;
+        Params.SpawnCollisionHandlingOverride=ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+        Walker=GetWorld()->SpawnActor<ACharacter>(ACharacter::StaticClass(),FVector(1548,990,590),FRotator(0,-90,0),Params);
+        if(!Walker)return;
+        PowerWalker=Walker;
+        Walker->Tags.Add(TEXT("PowerWalk"));
+        Walker->SetActorEnableCollision(false);
+        Walker->GetCharacterMovement()->DisableMovement();
+        Walker->GetCharacterMovement()->SetComponentTickEnabled(false);
+        auto* Mesh=Walker->GetMesh();
+        auto* Source=Model->GetMesh();
+        Mesh->SetSkeletalMesh(Source->GetSkeletalMeshAsset());
+        Mesh->SetRelativeTransform(Source->GetRelativeTransform());
+        for(int32 I=0;I<Source->GetNumMaterials();++I)Mesh->SetMaterial(I,Source->GetMaterial(I));
+        Mesh->PlayAnimation(WalkBlend,true);
+        OpenDoor(BedroomLeaf.Get());
+    }
+
+    // Close only doors opened by this walk, never on top of the player.
+    WalkOpenedDoors.RemoveAll([&](const TWeakObjectPtr<UStaticMeshComponent>& Weak)
+    {
+        auto* Leaf=Weak.Get();
+        if(!Leaf)return true;
+        auto* Door=Leaf->GetOwner();
+        if((Walker && FVector::Dist2D(Walker->GetActorLocation(),Leaf->GetComponentLocation())<145.) ||
+            Door->IsOverlappingActor(&Player) || (BalconyEnemy.IsValid() && Door->IsOverlappingActor(BalconyEnemy.Get())))
+            return false;
+        if(Leaf->GetCollisionEnabled()==ECollisionEnabled::NoCollision)Passage(Door,false);
+        return true;
+    });
+    if(!Walker)return;
+    auto Finish=[&](){Walker->Destroy();PowerWalker.Reset();};
+    if(LandingEnd>0.)
+    {
+        if(GetWorld()->GetTimeSeconds()<LandingEnd)
+        {
+            Walker->SetActorRotation(FMath::RInterpConstantTo(
+                Walker->GetActorRotation(),FRotator::ZeroRotator,DeltaTime,260.));
+            return;
+        }
+        if(!CanSeePursuer(PC,Player,*Walker)){Finish();return;}
+        LandingEnd=0.;
+    }
+    const FVector Pos=Walker->GetActorLocation();
+    if(WalkPoint==0 && Pos.Y>886)OpenDoor(BedroomLeaf.Get());
+    if(WalkPoint==UE_ARRAY_COUNT(Path)-1 && Pos.Y>1330)OpenDoor(BalconyLeaf.Get());
+    const FVector Delta=Path[WalkPoint]-Pos;
+    const double Step=Speed*DeltaTime;
+    const bool Arrived=Delta.SizeSquared()<=Step*Step;
+    const auto Facing=FMath::RInterpConstantTo(Walker->GetActorRotation(),Delta.Rotation(),DeltaTime,320.);
+    Walker->SetActorLocationAndRotation(Arrived ? Path[WalkPoint] : Pos+Delta.GetSafeNormal()*Step,Facing);
+    const bool AtLanding=Arrived && WalkPoint==LandingIndex;
+    if(auto* Anim=Walker->GetMesh()->GetSingleNodeInstance())
+        Anim->SetBlendSpacePosition(FVector(0,AtLanding?0.:Speed,0));
+    if(!Arrived)return;
+    ++WalkPoint;
+    if(AtLanding)LandingEnd=GetWorld()->GetTimeSeconds()+2.;
+    else if(WalkPoint==UE_ARRAY_COUNT(Path))Finish();
 }
 
 void UHouseInteractionSubsystem::TryBalconyAmbush(APawn& Player)
@@ -385,8 +551,8 @@ void UHouseInteractionSubsystem::CheckEscapeRoutes(APawn& Player,APlayerControll
             KitchenSightDeadline=Now+KitchenSightSeconds;
         if(Kitchen && Now<=KitchenSightDeadline)
         {
-            // Consume the one-shot on entry. Do not redirect the chase five
-            // seconds later while the player is still inside the kitchen.
+            // Consume the one-shot on entry so the chase cannot redirect
+            // when the sight window expires inside the kitchen.
             bKitchenIntercepted=true;
             UE_LOG(LogTemp,Display,TEXT("Kitchen intercept skipped: pursuer seen %.2fs ago"),
                    Now+KitchenSightSeconds-KitchenSightDeadline);
@@ -394,9 +560,16 @@ void UHouseInteractionSubsystem::CheckEscapeRoutes(APawn& Player,APlayerControll
         }
     }
     if(!Stairs && !Gallery && !Kitchen)return;
+    // The landing is open. Redirect the chase without looking for a door to open.
+    if(Stairs)
+    {
+        if(StartChaseAt(FVector(282,-130,599),FVector::ForwardVector))
+            bUpstairsIntercepted=true;
+        return;
+    }
     // Select the opposite kitchen entrance using the threshold just crossed.
     const bool FromHall=Kitchen && Feet.Y<870 && Feet.X<315;
-    const FVector Center=Stairs ? FVector(360,-130,610) : Gallery ? FVector(353,452,610)
+    const FVector Center=Gallery ? FVector(353,452,610)
         : FromHall ? FVector(620,1250,310) : FVector(151,685,310);
     const FVector Forward=!Kitchen ? FVector::ForwardVector : FromHall ? -FVector::ForwardVector : FVector::RightVector;
     const bool OneWay=Gallery || (Kitchen && !FromHall);
@@ -473,8 +646,10 @@ void UHouseInteractionSubsystem::OnCheckpointConsumed(AActor* Trigger)
     GetWorld()->GetGameInstance()->GetSubsystem<UCheckpointSession>()->Capture(*this,Trigger);
 }
 
-void UHouseInteractionSubsystem::Tick(float)
+void UHouseInteractionSubsystem::Tick(float DeltaTime)
 {
+    if(auto* Screen=PasswordScreen.Get())
+        UpdatePasswordFeedback(*Screen,&LastPasswordInput);
     auto* PC=GetWorld()->GetFirstPlayerController();
     APawn* Player=PC?PC->GetPawn():nullptr;
     if(Player && Checkpoint.IsValid())
@@ -513,10 +688,18 @@ void UHouseInteractionSubsystem::Tick(float)
     if(CrouchHint && GetWorld()->GetTimeSeconds()>=CrouchHintEnd)
         SetViewportHint(CrouchHint,false,nullptr);
     const bool bPlaying=Player && !PC->IsPaused() && PC->GetViewTarget()==Player;
+    UpdateTypewriter(bPlaying ? PC : nullptr);
+    if(!bGateTried || GateHint || MapHint || MapHintUntil>GetWorld()->GetTimeSeconds())
+        UpdateGateHint(bPlaying ? PC : nullptr);
     if(bPlaying)UpdateSpawnBarrier(*Player);
+    if(Player && !PC->IsPaused() && (!bPowerWalkTriggered || PowerWalker.IsValid() || WalkOpenedDoors.Num()))
+        UpdatePowerWalk(*Player,*PC,DeltaTime);
     if(bPlaying && BalconyEnemyClass)
     {
-        if(!bHallEncountered)TryBalconyAmbush(*Player);
+        if(!bHallEncountered)
+        {
+            if(!PowerWalker.IsValid())TryBalconyAmbush(*Player);
+        }
         else
         {
             UpdatePassage(*Player);
@@ -533,28 +716,18 @@ void UHouseInteractionSubsystem::Tick(float)
                 break;
             }
     SetFocus(Target);
-    if(!Barrier.IsValid())return;
-    auto* Light=Player?Player->FindComponentByClass<UDarkAreaFlashlightComponent>():nullptr;
-    if(Light && Light->HasCollectedFlashlight())
-    {
-        Barrier->DestroyComponent();
-        Barrier.Reset();
-        SetHint(false);
-        return;
-    }
-    const FVector Delta=Player?Barrier->GetComponentLocation()-Player->GetActorLocation():FVector::ZeroVector;
-    SetHint(bPlaying && FMath::Abs(Delta.X)<165 && FMath::Abs(Delta.Y)<92 && FMath::Abs(Delta.Z)<105 &&
-        (FMath::Abs(Delta.X)<60 || FVector::DotProduct(PC->GetControlRotation().Vector(),Delta.GetSafeNormal())>.45));
 }
 
 void UHouseInteractionSubsystem::Deinitialize()
 {
+    SetViewportHint(GateHint,false,nullptr);
+    SetViewportHint(MapHint,false,nullptr);
     if(auto* Viewport=UGameViewportSubsystem::Get())
     {
         Viewport->OnWidgetAdded.RemoveAll(this);
         Viewport->OnWidgetRemoved.RemoveAll(this);
     }
     SetViewportHint(CrouchHint,false,nullptr);
-    SetHint(false);
+    SetViewportHint(SavedHint,false,nullptr);
     Super::Deinitialize();
 }

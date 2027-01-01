@@ -1,6 +1,6 @@
 // Use one gameplay deadline. Only this patrol monitors kitchen entry, and only
 // between the first outward bathroom crossing and the reveal.
-static constexpr auto KitchenRevealSeconds=TEXT("10.0");
+static constexpr auto KitchenRevealSeconds=TEXT("5.0");
 static int32 InstallKitchenDeadline(UBlueprint* Enemy,UEdGraphNode* Done,UEdGraphNode* Reveal)
 {
     Var(Enemy,TEXT("KitchenEncounterStart"),UEdGraphSchema_K2::PC_Real,TEXT("0"));

@@ -215,11 +215,20 @@ def verify(world,p):
         else:raise AssertionError(('road blocked',target,p.get_actor_location()))
         movement.stop_movement_immediately()
     # Follow the footpath to the fence, then skirt the barrier on +Y only.
+    host=next(a for a in actors if a.actor_has_tag('HouseInteractions'))
+    boundary=next(c for c in host.get_components_by_class(u.BoxComponent) if c.get_name()=='SpawnBarrier')
+    stop=boundary.get_world_location().x-boundary.get_scaled_box_extent().x-radius
     route=[(2550,150),(3498,150),(3498,y),(x-500,y),(x-270,y+137),
            (x-150,y+240),(x+150,y+240),(x+335,y+117),(cx+350,y+117),
-           (cx+610,y),(5150+SETBACK,y)]
+           (stop-30,y+117)]
     for path in (route,route[::-1]):
         for target in path:yield from walk(target)
+        if path is route:
+            for _ in range(60):
+                p.add_movement_input(u.Vector(1,0,0),1,True)
+                yield
+            assert abs(p.get_actor_location().x-stop)<2,p.get_actor_location()
+            movement.stop_movement_immediately()
         u.log('WIN walked '+level+' '+str(p.get_actor_location()))
     # Both long edges and the expanded shoulder must stop the pawn.
     edge_mid=(drive_width(x-PASS_FLAT,1)+drive_width(x+PASS_FLAT,1))/2+12

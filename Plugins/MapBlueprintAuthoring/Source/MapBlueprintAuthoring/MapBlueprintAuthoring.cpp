@@ -65,6 +65,8 @@ static int32 ExportGeometry()
 
 int32 UMapBlueprintAuthoringCommandlet::Main(const FString& Params)
 {
+    if (Params.Contains(TEXT("UpdateItemAim"))) { extern int32 UpdateItemAim(); return UpdateItemAim(); }
+    if (Params.Contains(TEXT("BalconyPassage"))) { extern int32 GenerateBalconyPassage(); return GenerateBalconyPassage(); }
     if (Params.Contains(TEXT("EscapeDoors"))) { extern int32 GenerateEscapeDoors(); return GenerateEscapeDoors(); }
     if (Params.Contains(TEXT("FenceCover"))) { extern int32 GenerateFenceCover(); return GenerateFenceCover(); }
     if (Params.Contains(TEXT("StudyComputerInteraction"))) { extern int32 GenerateStudyComputerInteraction(); return GenerateStudyComputerInteraction(); }

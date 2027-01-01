@@ -145,9 +145,24 @@ void UHouseInteractionSubsystem::DiscoverGrounds(const APawn& Player)
 
 void UHouseInteractionSubsystem::OnScreenAdded(UWidget* Widget,ULocalPlayer*)
 {
+    if(!Widget || Widget->GetWorld()!=GetWorld())return;
+    const FName Type=Widget->GetClass()->GetFName();
+    if(Type==TEXT("WBP_CodeSafe_C") || Type==TEXT("WBP_StudyLogin_C"))
+    {
+        PasswordScreen=Cast<UUserWidget>(Widget);
+        LastPasswordInput.Reset();
+    }
     // Let ToggleMap finish its Blueprint projection and floor selection first.
-    if(Widget && Widget->GetWorld()==GetWorld() && Widget->GetClass()->GetFName()==TEXT("WBP_FullMap_C"))
+    if(Type==TEXT("WBP_FullMap_C"))
+    {
         PendingMap=Cast<UUserWidget>(Widget);
+        if(bGateTried)
+        {
+            GateLockedUntil=MapHintUntil=0;
+            SetViewportHint(GateHint,false,nullptr);
+            SetViewportHint(MapHint,false,nullptr);
+        }
+    }
 }
 
 void UHouseInteractionSubsystem::UpdateGroundMap(UUserWidget& Map,const APawn& Player)

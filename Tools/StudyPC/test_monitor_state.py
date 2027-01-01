@@ -116,7 +116,7 @@ def verify(world,p):
     def capture(label):
         assert u.MenuValidationLibrary.capture_gameplay_frame(p,str(out/(label+'.png')))
     def enter():
-        yield from move(u.Vector(590,1072,598.15))
+        yield from move(u.Vector(400,1204,598.15))
         yield from aim(u.MathLibrary.transform_location(computer().get_actor_transform(),u.Vector(0,20.7,24.5)))
         yield from wait(.3)
         assert computer().get_editor_property('bMonitorFocused')

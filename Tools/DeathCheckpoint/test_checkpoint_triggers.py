@@ -26,7 +26,7 @@ def verify(world,p):
         movement.stop_movement_immediately()
         p.set_actor_location(pos,False,True)
         yield from wait(.32)
-    def retry(expected,key):
+    def retry(expected,key,health=None):
         nonlocal world,actors,pc,p,cp,movement,menu
         assert (cp.get_actor_location()-expected).length()<.1
         yield from move(u.Vector(1000,650,298))
@@ -48,7 +48,7 @@ def verify(world,p):
         movement=p.get_component_by_class(u.CharacterMovementComponent)
         yield from wait(.35)
         assert not cp.get_editor_property('bIsDead') and not u.GameplayStatics.is_game_paused(world)
-        assert p.get_editor_property('Current HP')==p.get_editor_property('Max HP')
+        assert p.get_editor_property('Current HP')==(health if health is not None else p.get_editor_property('Max HP'))
         assert movement.movement_mode==u.MovementMode.MOVE_WALKING
         assert (p.get_actor_location()-expected).length()<6,(p.get_actor_location(),expected)
         if expected.x<1000:assert abs(pc.get_control_rotation().yaw+90)<2 or abs(pc.get_control_rotation().yaw-270)<2
@@ -67,6 +67,58 @@ def verify(world,p):
         yield from wait(.25)
     menu.get_editor_property('MenuWidget').call_method('ResumeGame')
     yield from wait(.55)
+    if 'TypewriterTest' in args:
+        import tempfile
+        from pathlib import Path
+        u.SystemLibrary.execute_console_command(world,'DisableAllScreenMessages')
+        out=Path(tempfile.mkdtemp(prefix='Typewriter_'))
+        u.log('SAVE path '+str(out))
+        def shot(name):
+            if 'SaveShots' in args:
+                assert u.MenuValidationLibrary.capture_gameplay_frame(p,str(out/(name+'.png')))
+        def aim(target):
+            cam=u.GameplayStatics.get_player_camera_manager(world,0)
+            for _ in range(2):
+                pc.set_control_rotation(u.MathLibrary.find_look_at_rotation(cam.get_camera_location(),target))
+                yield from wait(.2)
+        def e():
+            u.MenuValidationLibrary.set_player_key(pc,'E',True)
+            yield from wait(.12)
+            u.MenuValidationLibrary.set_player_key(pc,'E',False)
+            yield from wait(.25)
+        machine,=[a for a in actors if a.actor_has_tag('SaveTypewriter')]
+        target=machine.get_actor_location()+u.Vector(0,0,16)
+        before=cp.get_actor_location()
+        yield from move(u.Vector(1850,1115,298))
+        yield from aim(target)
+        shot('room')
+        yield from move(u.Vector(1820,1213,298))
+        yield from aim(target+u.Vector(0,-100,15))
+        yield from e()
+        assert (cp.get_actor_location()-before).length()<1
+        for hp in (325,190):
+            machine,=[a for a in actors if a.actor_has_tag('SaveTypewriter')]
+            yield from aim(target)
+            if hp==325:shot('focus')
+            assert machine.static_mesh_component.get_editor_property('render_custom_depth')
+            panel=one('BP_ElectricalBox_C')
+            if hp==325:panel.call_method('ReceiveFuse')
+            assert panel.get_editor_property('bHasFuse')
+            code=one('BP_CodeSafe_C').get_editor_property('CorrectCode')
+            u.GameplayStatics.apply_damage(p,p.get_editor_property('Current HP')-hp,pc,p,u.DamageType)
+            yield from wait(.18)
+            u.log('SAVE damaged '+str(p.get_editor_property('Current HP')))
+            assert p.get_editor_property('Current HP')==hp
+            yield from e()
+            shot('saved')
+            u.log('SAVE anchor '+str(cp.get_actor_location())+' hp '+str(p.get_editor_property('Current HP')))
+            yield from retry(u.Vector(1846,1213,298),'R',hp)
+            assert one('BP_ElectricalBox_C').get_editor_property('bHasFuse')
+            assert one('BP_CodeSafe_C').get_editor_property('CorrectCode')==code
+            assert remaining()==2
+            u.log('SAVE restored '+str(p.get_editor_property('Current HP')))
+        u.log('SAVE PASS '+level)
+        return
     assert remaining()==2
     code=one('BP_CodeSafe_C').get_editor_property('CorrectCode')
     def keys():

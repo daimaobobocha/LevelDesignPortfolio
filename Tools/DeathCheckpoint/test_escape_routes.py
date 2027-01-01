@@ -49,7 +49,7 @@ def verify(world,p):
     tv=(1140,735,599)
     kitchen=(551,1248,298)
     hall=(151,785,298)
-    routes=[('BP_Door_C_1',stairs,(360,-130,610),(1,0,0)),('BP_Door_OneSide_C_8',tv,(353,452,610),(1,0,0))]
+    routes=[('landing',stairs,(360,-130,610),(1,0,0)),('BP_Door_OneSide_C_8',tv,(353,452,610),(1,0,0))]
     kitchens=[('BP_Door_OneSide_C_1',kitchen,(151,685,310),(0,1,0)),('BP_Door_C_3',hall,(620,1250,310),(-1,0,0))]
     cap=p.get_component_by_class(u.CapsuleComponent)
     def eye():
@@ -135,7 +135,7 @@ def verify(world,p):
             assert bool(hit)==(mode=='Obscured')
         start_away=now()
         pc.set_control_rotation(u.Rotator(yaw=-90))
-        yield from wait(5.35 if mode=='Expired' else 4.6 if mode=='Recent' else .4)
+        yield from wait(7.7 if mode=='Expired' else 7.3 if mode=='Recent' else .4)
         before=e.get_actor_location()
         u.log('CHECK entry after '+str(now()-start_away)+' route='+route[0])
         p.set_actor_location(u.Vector(*route[1]),False,True)
@@ -164,15 +164,15 @@ def verify(world,p):
         return
     def challenge(route):
         name,place,center,face=route
-        c=getleaf(name)
-        assert c.get_collision_enabled()!=u.CollisionEnabled.NO_COLLISION,name
+        c=None if name=='landing' else getleaf(name)
+        assert c is None or c.get_collision_enabled()!=u.CollisionEnabled.NO_COLLISION,name
         p.set_actor_location(u.Vector(*place),False,True)
         t=now()
         yield from wait(.1)
         foe,=enemies()
         def prog():return sum(a*b for a,b in zip((foe.get_actor_location()-u.Vector(*center)).to_tuple(),face))
-        u.log('CHECK '+name+' leaf '+str(c.get_collision_enabled())+' enemy '+str(foe.get_actor_location())+' player '+str(p.get_actor_location()))
-        assert c.get_collision_enabled()==u.CollisionEnabled.NO_COLLISION,name
+        u.log('CHECK '+name+' leaf '+str(c.get_collision_enabled() if c else 'open')+' enemy '+str(foe.get_actor_location())+' player '+str(p.get_actor_location()))
+        assert c is None or c.get_collision_enabled()==u.CollisionEnabled.NO_COLLISION,name
         assert abs(prog())<135
         while prog()<80 and now()-t<2.4:yield
         u.log('CHECK passed sill '+name+' '+str(foe.get_actor_location())+' %.3fs'%(now()-t))

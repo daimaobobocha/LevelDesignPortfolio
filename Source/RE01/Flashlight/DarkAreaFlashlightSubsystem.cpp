@@ -1,4 +1,5 @@
 #include "DarkAreaFlashlightSubsystem.h"
+#include "ItemAim.h"
 
 #include "DarkAreaFlashlightComponent.h"
 #include "Components/BoxComponent.h"
@@ -125,8 +126,7 @@ bool UDarkAreaFlashlightSubsystem::RequestFlashlightPickup(const ACharacter& Cha
     FVector Start; FRotator View;
     PC->GetPlayerViewPoint(Start,View);
     FHitResult Hit;
-    FCollisionQueryParams Params(SCENE_QUERY_STAT(FlashlightPickup),false,&Character);
-    if (!GetWorld()->LineTraceSingleByChannel(Hit,Start,Start+View.Vector()*150.f,ECC_Visibility,Params) || Hit.GetActor()!=Pickup) return false;
+    if (!UItemAim::TraceItem(this,Start,Start+View.Vector()*150.f,{PC->GetPawn()},Hit) || Hit.GetActor()!=Pickup) return false;
     for (const auto& Entry:Pickups)
         if (Entry.Key.IsValid() && Entry.Value.Collector.Get()==&Controller) return false;
     auto* Progress=Pickups.Find(Pickup);

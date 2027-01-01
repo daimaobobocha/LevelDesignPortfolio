@@ -34,6 +34,8 @@ private:
     friend class UCheckpointSession;
     TWeakObjectPtr<AActor> Checkpoint;
     TWeakObjectPtr<AActor> StudyComputer;
+    TWeakObjectPtr<class UUserWidget> PasswordScreen;
+    TOptional<FString> LastPasswordInput;
     void OnScreenRemoved(UWidget* Widget);
     bool bCheckpointReady=false;
     bool bAwaitingRetry=false;
@@ -44,11 +46,9 @@ private:
     TWeakObjectPtr<UPostProcessComponent> Effects;
     TArray<TWeakObjectPtr<UTextRenderComponent>> Prompts;
     TWeakObjectPtr<AActor> Highlighted;
-    TWeakObjectPtr<UBoxComponent> Barrier;
     TWeakObjectPtr<UBoxComponent> SpawnBarrier;
     void CreateSpawnBarrier(const FVector& Start);
     void UpdateSpawnBarrier(const APawn& Player);
-    void RemoveSpawnBarrier();
     UPROPERTY()
     TObjectPtr<class UStaticMesh> BoundaryPlane;
     UPROPERTY()
@@ -63,6 +63,18 @@ private:
     void OnScreenAdded(UWidget* Widget, ULocalPlayer* LocalPlayer);
     TWeakObjectPtr<class UUserWidget> PendingMap;
     void UpdateGroundMap(UUserWidget& Map, const APawn& Player);
+    TWeakObjectPtr<AActor> Typewriter;
+    TWeakObjectPtr<UTextRenderComponent> SavePrompt;
+    TSharedPtr<SWidget> SavedHint;
+    double SavedHintEnd=0.;
+    void UpdateTypewriter(APlayerController* PC);
+    TWeakObjectPtr<AActor> DrivewayGate;
+    TSharedPtr<SWidget> GateHint;
+    bool bGateTried=false;
+    double GateLockedUntil=0;
+    double MapHintUntil=0;
+    TSharedPtr<SWidget> MapHint;
+    void UpdateGateHint(APlayerController* PC);
     TWeakObjectPtr<AActor> FenceCover;
     UPROPERTY(Transient)
     TSubclassOf<APawn> BalconyEnemyClass;
@@ -79,6 +91,17 @@ private:
     bool StartChaseAt(const FVector& Location,const FVector& Direction);
     void CheckEscapeRoutes(APawn& Player,APlayerController& PC);
     void UpdatePassage(const APawn& Player);
+    TWeakObjectPtr<AActor> PowerPanel;
+    TWeakObjectPtr<UStaticMeshComponent> BedroomLeaf;
+    TWeakObjectPtr<UStaticMeshComponent> BalconyLeaf;
+    TArray<TWeakObjectPtr<UStaticMeshComponent>> WalkOpenedDoors;
+    TWeakObjectPtr<class ACharacter> PowerWalker;
+    UPROPERTY()
+    TObjectPtr<class UBlendSpace> WalkBlend;
+    bool bPowerWalkTriggered=false;
+    int32 WalkPoint=0;
+    double LandingEnd=0.;
+    void UpdatePowerWalk(APawn& Player,APlayerController& PC,float DeltaTime);
     void TryBalconyAmbush(APawn& Player);
     void FollowHallway(const APawn& Player);
     TSharedPtr<SWidget> CrouchHint;
@@ -89,7 +112,5 @@ private:
                        int32 BodyIndex, bool bFromSweep, const FHitResult& Hit);
     void ShowCrouchHint(UPrimitiveComponent& Trigger);
     void SetViewportHint(TSharedPtr<SWidget>& Widget, bool bShow, const TCHAR* Text);
-    TSharedPtr<SWidget> Hint;
-    void SetHint(bool bShow);
     void SetFocus(AActor* Target);
 };

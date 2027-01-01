@@ -1,3 +1,10 @@
+static int32 InstallPassageEvents(UBlueprint* Door);
+static int32 BuildBalconyPassage()
+{
+    auto* Door=LoadObject<UBlueprint>(nullptr,TEXT("/Game/Actors/BP_Door.BP_Door"));
+    return Door ? InstallPassageEvents(Door) : 1;
+}
+
 static int32 BuildEscapeDoors()
 {
     auto* Player=LoadObject<UBlueprint>(nullptr,TEXT("/Game/Variant_Shooter/Blueprints/BP_ShooterCharacter.BP_ShooterCharacter"));
@@ -15,6 +22,12 @@ static int32 BuildEscapeDoors()
     FBlueprintEditorUtils::MarkBlueprintAsModified(Player);
     if(!Compile(Player)||!Save(Player))return 4;
 
+    return InstallPassageEvents(Door);
+}
+
+static int32 InstallPassageEvents(UBlueprint* Door)
+{
+    bool Changed=false;
     // Route the enemy through the door's existing visibility, collision, map and sound nodes.
     // Do not emulate player input or grant the one-way unlock.
     for(bool Open:{true,false})
@@ -37,9 +50,11 @@ static int32 BuildEscapeDoors()
         auto* Event=B.Add<UK2Node_CustomEvent>(Toggle->NodePosX-350,Toggle->NodePosY-190);
         Event->CustomFunctionName=Name;Event->AllocateDefaultPins();
         Exec(Event,Toggle);
+        Changed=true;
     }
+    if(!Changed)return 0;
     FBlueprintEditorUtils::MarkBlueprintAsStructurallyModified(Door);
     if(!Compile(Door)||!Save(Door))return 6;
-    UE_LOG(LogTemp,Display,TEXT("ESCAPE_BLUEPRINTS crouch camera and enemy door events saved"));
+    UE_LOG(LogTemp,Display,TEXT("ESCAPE_BLUEPRINTS passage events saved"));
     return bFailed?7:0;
 }

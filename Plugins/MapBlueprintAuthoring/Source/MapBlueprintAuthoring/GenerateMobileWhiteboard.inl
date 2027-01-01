@@ -234,14 +234,16 @@ static UStaticMesh* MobileWhiteboardNotes(TArray<UMaterialInterface*> Materials,
             case 'g': Pen({{5.9f,3.6f},{4,2.6f},{2,2.8f},{.3f,4.6f},{0,7},{1.2f,8.5f},{3.3f,8.6f},{5.8f,6.6f}});
                       Pen({{6,2.6f},{5.8f,9.5f},{5,11.6f},{3,12.6f},{1.2f,12.4f},{0,11.4f}});break;
             case 'h': Pen({{.3f,0},{0,10}});Pen({{0,6},{1.5f,4},{3.6f,3},{5.4f,3.5f},{6,5},{6,10}});break;
-            case 'L': Pen({{0,0},{0,10},{6,10}});break;
-            case 'A': Pen({{0,10},{3,0},{6,10}});Pen({{1,6.3f},{5,6.3f}});break;
-            case 'S': Pen({{6,1},{4,0},{1.5f,.3f},{0,2},{.6f,4},{5.5f,6},{6,8},{4,10},{1,10},{0,9}});break;
-            case 'T': Pen({{0,0},{6,0}});Pen({{3,0},{3,10}});break;
-            case 'M': Pen({{0,10},{0,0},{3,6},{6,0},{6,10}});break;
-            case 'O': Pen({{3,0},{1,.8f},{0,3},{0,7},{1,9.3f},{3,10},{5,9.3f},{6,7},{6,3},{5,.8f},{3,0}});break;
-            case 'V': Pen({{0,0},{3,10},{6,0}});break;
-            case 'E': Pen({{6,0},{0,0},{0,10},{6,10}});Pen({{0,5},{5,5}});break;
+            case 'W': Pen({{0,0},{1.5f,10},{4.3f,4},{6.5f,10},{9,0}});break;
+            case 'B': Pen({{0,10},{0,0},{4,0},{6,1.3f},{6,3},{4,4.7f},{0,4.7f}});
+                      Pen({{4,4.7f},{6.5f,6},{6.5f,8.4f},{4.5f,10},{0,10}});break;
+            case 'i': Pen({{1,3.4f},{1,10}});Pen({{1,0},{1,.5f}});break;
+            case 't': Pen({{2,1},{2,9},{3,10},{5,9.6f}});Pen({{0,4},{5,4}});break;
+            case 'l': Pen({{1,0},{1,9},{2,10}});break;
+            case 'k': Pen({{0,0},{0,10}});Pen({{5.7f,3},{0,7},{2.4f,5.4f},{6,10}});break;
+            case ':': Pen({{0,3},{0,3.7f}});Pen({{0,8.7f},{0,9.4f}});break;
+            case '?': Pen({{0,2},{1,.5f},{3,0},{5,.5f},{6,2},{5.5f,4},{3,6},{3,7}});
+                      Pen({{3,9.5f},{3,10}});break;
             }
         };
 
@@ -275,14 +277,20 @@ static UStaticMesh* MobileWhiteboardNotes(TArray<UMaterialInterface*> Materials,
                 return Front({X,Z+X*.065f-Size*Q.Y},2.29f);
             });
         };
-        constexpr char Heading[]="LAST MOVE";
-        for(int I=0;I<8;++I)
-            Note(Heading[I+(I>=4)],-18.8f+I*3.24f+(I>=4?2.1f:0.f),160.8f+.17f*FMath::Sin(2.f*I),.355f,1.18f);
-        // Compact coordinate notation: g1h1
-        Note('g',-17.1f,155.3f,.71f,1.10f);
-        Note('1',-11.2f,155.1f,.69f,1.10f);
-        Note('h',-5.4f,155.5f,.72f,1.10f);
-        Note('1',.5f,155.3f,.71f,1.10f);
+        auto Line=[&](const char* Label,const char* Move,float Top)
+        {
+            float U=-19.f;
+            for(int I=0;Label[I];++I)
+            {
+                const char C=Label[I];
+                Note(C,U,Top+.12f*FMath::Sin(2.f*I),.373f,1.22f);
+                U+=C=='W'?4.3f:(C=='i'||C=='l')?1.52f:3.15f;
+            }
+            for(int I=0;Move[I];++I)
+                Note(Move[I],-2.f+3.57f*I,Top+.3f+.11f*FMath::Sin(2.f*I),.426f,1.24f);
+        };
+        Line("White:","g1h1",157.f);
+        Line("Black:","?",150.f);
 
         // Flanged thumbtacks in the paper margin, clear of the diagram.
         for(float Y:{-PinY,PinY})
@@ -341,6 +349,15 @@ static int32 GenerateStudyCompanion()
 static int32 GenerateMobileWhiteboard()
 {
     bFailed=false;
+    if(FParse::Param(FCommandLine::Get(),TEXT("NotesOnly")))
+    {
+        auto* Notes=LoadObject<UStaticMesh>(nullptr,TEXT("/Game/Gameplay/StudyWhiteboard/SM_WhiteboardChessNotes.SM_WhiteboardChessNotes"));
+        if(!Notes || Notes->GetStaticMaterials().Num()!=9)return 1;
+        // The generator appends the two evidence sheets after the seven board materials.
+        TArray<UMaterialInterface*> Materials;
+        for(int I=0;I<7;++I)Materials.Add(Notes->GetMaterial(I));
+        return MobileWhiteboardNotes(Materials) && !bFailed ? 0 : 2;
+    }
     auto* BP=LoadObject<UBlueprint>(nullptr,TEXT("/Game/Gameplay/StudyWhiteboard/BP_StudyWhiteboard.BP_StudyWhiteboard"));if(!BP) return 1;
     auto* Root=BP->SimpleConstructionScript->GetDefaultSceneRootNode();CastChecked<USceneComponent>(Root->ComponentTemplate)->SetMobility(EComponentMobility::Static);
     auto* White=WhiteboardMaterial(TEXT("M_WhiteboardSurface"),FLinearColor(.88,.9,.87),0);

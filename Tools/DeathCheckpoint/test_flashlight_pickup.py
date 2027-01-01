@@ -58,7 +58,7 @@ def tick(dt):
             check('E looking away does not collect',not owned());player.set_actor_location(unreal.Vector(400,1180,298.15),False,True);step(6)
         elif s==6:aim();step(7)
         elif s==7:
-            check('Beyond 1.5m hides prompt',not state['text'].is_visible());press(8)
+            check('Beyond extended reach hides prompt',not state['text'].is_visible());press(8)
         elif s==8:
             check('E out of range does not collect',not owned());player.set_actor_location(state['body'].get_world_location(),False,True);step(9)
         elif s==9:

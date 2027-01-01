@@ -52,7 +52,7 @@ backup=Path(tempfile.mkdtemp(prefix='RE01_BeforeMagazine_'))
 def copies():
     return [a for a in api.get_all_level_actors() if isinstance(a,u.StudyMagazine)]
 
-pos=u.Vector(468,1128,590.04)
+pos=u.Vector(477,1151,590.04)
 for level in maps:
     shutil.copy2(root/'Content'/(level+'.umap'),backup/(level+'.umap'))
     world=u.EditorLoadingAndSavingUtils.load_map('/Game/'+level)
@@ -62,7 +62,7 @@ for level in maps:
     a.modify()
     a.set_actor_label('Study - ENDGAME magazine')
     a.set_folder_path('Study/Desk')
-    a.set_actor_location_and_rotation(pos,u.Rotator(yaw=153),False,True)
+    a.set_actor_location_and_rotation(pos,u.Rotator(yaw=87),False,True)
     a.set_editor_property('rules_page',page)
     c=a.get_editor_property('cover')
     c.modify()

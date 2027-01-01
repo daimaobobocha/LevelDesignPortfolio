@@ -48,10 +48,13 @@ def books():
     return [a for a in api.get_all_level_actors() if a.get_actor_label()==label]
 def desktop():
     table,=[a for a in api.get_all_level_actors() if isinstance(a,u.StaticMeshActor)
-            and (a.get_actor_bounds(False)[0]-u.Vector(510,1210,585)).length()<.1]
+            and (a.get_actor_bounds(False)[0]-u.Vector(505,1214,585)).length()<.1]
     center,extent=table.get_actor_bounds(False)
-    assert extent.x>114 and extent.y>114
-    return center+u.Vector(0,0,extent.z)
+    # The book mesh has its own pivot. Preserve the loose arrangement beside the PC.
+    pos=u.Vector(510,1210,center.z+extent.z)
+    for corner in (box.min,box.max):
+        assert abs(pos.x+corner.x-center.x)<extent.x and abs(pos.y+corner.y-center.y)<extent.y
+    return pos
 for level in maps:
     shutil.copy2(root/'Content'/(level+'.umap'),backup/(level+'.umap'))
     world=u.EditorLoadingAndSavingUtils.load_map('/Game/'+level)

@@ -143,15 +143,16 @@ struct FHouseSnapshot
 {
     FString Level;
     FTransform Anchor;
+    TOptional<double> Health;
     TSet<FName> Remaining;
     TMap<FName,HouseCheckpoint::FProgress> Actors;
     bool bFlashlight = false;
     bool bAllowed = true;
     bool bHasClue = false;
-    bool bPastRoadblock = false;
     uint8 OutdoorVisits = 0;
     bool bKitchenPatrolFinished = false;
     bool bHallEncountered = false;
+    bool bGateTried = false;
     bool bUpstairsIntercepted = false;
     bool bKitchenIntercepted = false;
     double KitchenSightRemaining = -1.;
@@ -159,7 +160,25 @@ struct FHouseSnapshot
     TOptional<FStudyScreenState> StudyScreen;
 };
 
-void UCheckpointSession::Capture(UHouseInteractionSubsystem& House, const AActor* Consumed)
+bool UCheckpointSession::SaveAtTypewriter(UHouseInteractionSubsystem& House, APawn& Player, const AActor& Machine)
+{
+    if(!House.Checkpoint.IsValid() || !House.bCheckpointReady || House.bAwaitingRetry || bRestoring)return false;
+    auto* HP=FindFProperty<FNumericProperty>(Player.GetClass(),TEXT("Current HP"));
+    if(!HP || !HP->IsFloatingPoint())return false;
+    const double Health=HP->GetFloatingPointPropertyValue(HP->ContainerPtrToValuePtr<void>(&Player));
+    if(Health<=0.)return false;
+
+    // Stand clear of the counter even when saving from a crouch or at an angle.
+    const FVector Front=-Machine.GetActorRightVector();
+    FVector Anchor=Machine.GetActorLocation()+Front*115.;
+    Anchor.Z=Machine.GetActorLocation().Z-2.;
+    if(!House.Checkpoint->SetActorLocationAndRotation(Anchor,(-Front).Rotation(),false,nullptr,ETeleportType::TeleportPhysics))
+        return false;
+    Capture(House,nullptr,Health);
+    return true;
+}
+
+void UCheckpointSession::Capture(UHouseInteractionSubsystem& House, const AActor* Consumed, TOptional<double> Health)
 {
     using namespace HouseCheckpoint;
     UWorld* World = House.GetWorld();
@@ -168,10 +187,10 @@ void UCheckpointSession::Capture(UHouseInteractionSubsystem& House, const AActor
     auto State = MakeShared<FHouseSnapshot>();
     State->Level = UGameplayStatics::GetCurrentLevelName(World);
     State->Anchor = House.Checkpoint->GetActorTransform();
+    State->Health = Health;
     if(AActor* Computer = House.StudyComputer.Get())
         if(auto* Login = FStudyScreenState::InteractiveWidget(*Computer))
             State->StudyScreen.Emplace(*Login);
-    State->bPastRoadblock = !House.SpawnBarrier.IsValid();
     House.DiscoverGrounds(*Player);
     State->OutdoorVisits = House.OutdoorVisits;
     State->bHasClue = World->GetSubsystem<UHiddenDoorSubsystem>()->HasHiddenDoorClue();
@@ -188,6 +207,7 @@ void UCheckpointSession::Capture(UHouseInteractionSubsystem& House, const AActor
         if(HasProgress(Type))State->Actors.Add(It->GetFName(),ReadActor(**It));
     }
     State->bHallEncountered = House.bHallEncountered;
+    State->bGateTried = House.bGateTried;
     State->bUpstairsIntercepted = House.bUpstairsIntercepted;
     State->bKitchenIntercepted = House.bKitchenIntercepted;
     if(House.BalconyEnemy.IsValid() && !House.bKitchenIntercepted)
@@ -247,12 +267,15 @@ void UCheckpointSession::BeginHouse(UHouseInteractionSubsystem& House, APawn& Pl
     }
     // Retire consumed triggers before moving the pawn. Restoration cannot issue a new save.
     for(AActor* A : Remove)A->Destroy();
-    if(Flag(Panel,TEXT("bFuseInstalled")))Invoke(Panel,TEXT("RestoreUpstairsPower"));
+    if(Flag(Panel,TEXT("bFuseInstalled")))
+    {
+        House.bPowerWalkTriggered=true;
+        Invoke(Panel,TEXT("RestoreUpstairsPower"));
+    }
     else if(Flag(Panel,TEXT("bHasFuse")))Invoke(Panel,TEXT("ReceiveFuse"));
     if(State.StudyScreen.IsSet() && House.StudyComputer.IsValid())
         State.StudyScreen->Restore(*House.StudyComputer.Get());
     if(State.bHasClue)World->GetSubsystem<UHiddenDoorSubsystem>()->CollectHiddenDoorClue();
-    if(State.bPastRoadblock)House.RemoveSpawnBarrier();
     House.OutdoorVisits = State.OutdoorVisits;
     if(House.FenceCover.IsValid() && !House.FenceCover->GetActorEnableCollision())House.FenceCover.Reset();
     if(State.bKitchenPatrolFinished && House.KitchenPatrol.IsValid())House.KitchenPatrol->Destroy();
@@ -266,6 +289,10 @@ void UCheckpointSession::BeginHouse(UHouseInteractionSubsystem& House, APawn& Pl
         Light->bHasCollectedFlashlight = State.bFlashlight;
         Light->SetFlashlightAllowed(State.bAllowed);
     }
+    // Automatic checkpoints keep their original full-health respawn.
+    if(State.Health.IsSet())
+        if(auto* HP=FindFProperty<FNumericProperty>(Player.GetClass(),TEXT("Current HP")))
+            HP->SetFloatingPointPropertyValue(HP->ContainerPtrToValuePtr<void>(&Player),State.Health.GetValue());
     House.bUpstairsIntercepted = State.bUpstairsIntercepted;
     House.bKitchenIntercepted = State.bKitchenIntercepted;
     if(State.KitchenSightRemaining>=0.)
@@ -280,6 +307,7 @@ void UCheckpointSession::BeginHouse(UHouseInteractionSubsystem& House, APawn& Pl
         House.KitchenPatrol->Tags.AddUnique(TEXT("LivingRoomPatrol"));
     }
     House.bHallEncountered = State.bHallEncountered;
+    House.bGateTried = State.bGateTried;
 
     // The freshly loaded map opens its normal start menu in BeginPlay.
     if(Menu)

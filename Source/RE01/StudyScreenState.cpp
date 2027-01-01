@@ -1,4 +1,5 @@
 #include "StudyScreenState.h"
+#include "PasswordFeedback.h"
 #include "Blueprint/UserWidget.h"
 #include "Components/TextBlock.h"
 #include "Components/WidgetComponent.h"
@@ -60,6 +61,7 @@ void FStudyScreenState::Apply(UUserWidget& Screen) const
     for (const auto& Pair : Text)
         if (auto* Label = Cast<UTextBlock>(Screen.GetWidgetFromName(Pair.Key)))
             Label->SetText(Pair.Value);
+    UpdatePasswordFeedback(Screen);
 }
 
 void FStudyScreenState::DrawMonitor(AActor& Computer) const

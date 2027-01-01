@@ -33,10 +33,10 @@ static int32 GenerateKeyPrompt()
     auto* Player=B.Call(UGameplayStatics::StaticClass(),TEXT("GetPlayerCharacter"),480,750);
     auto* Ignore=B.Add<UK2Node_MakeArray>(740,750); Ignore->AllocateDefaultPins();
     Wire(Player,TEXT("ReturnValue"),Ignore,TEXT("[0]"));
-    auto* Trace=B.Call(UKismetSystemLibrary::StaticClass(),TEXT("LineTraceSingle"),1200,0);
+    auto* Trace=B.Call(ItemAimClass(),TEXT("TraceItem"),1200,0);
     Exec(B.Entry(),Trace); Wire(Location,TEXT("ReturnValue"),Trace,TEXT("Start")); Wire(End,TEXT("ReturnValue"),Trace,TEXT("End"));
     Wire(Ignore,TEXT("Array"),Trace,TEXT("ActorsToIgnore"));
-    Value(Trace,TEXT("TraceChannel"),TEXT("TraceTypeQuery1")); Value(Trace,TEXT("bIgnoreSelf"),TEXT("false"));
+
     auto* Hit=B.Call(UGameplayStatics::StaticClass(),TEXT("BreakHitResult"),1460,400);
     Wire(Trace,TEXT("OutHit"),Hit,TEXT("Hit"));
     auto* Self=B.Add<UK2Node_Self>(1460,900); Self->AllocateDefaultPins();
