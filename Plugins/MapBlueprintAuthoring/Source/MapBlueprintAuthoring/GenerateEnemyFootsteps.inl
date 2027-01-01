@@ -2,8 +2,11 @@ static void SetEnemyStepRange(USoundAttenuation* Att)
 {
     auto& S=Att->Attenuation;
     S.bAttenuate=true; S.bSpatialize=true; S.AttenuationShape=EAttenuationShape::Sphere;
-    S.AttenuationShapeExtents=FVector(650,0,0); S.FalloffDistance=1500;
-    S.DistanceAlgorithm=EAttenuationDistanceModel::Linear;
+    // Foot-to-ear height is already about 1.6 m. Keep the last few metres audible as an approach.
+    S.AttenuationShapeExtents=FVector(160,0,0); S.FalloffDistance=2150;
+    S.DistanceAlgorithm=EAttenuationDistanceModel::NaturalSound;
+    S.dBAttenuationAtMax=-24.f;
+    S.FalloffMode=ENaturalSoundFalloffMode::Silent;
     S.bEnableOcclusion=true; S.OcclusionTraceChannel=ECC_Visibility;
     S.OcclusionVolumeAttenuation=.85f; S.OcclusionLowPassFilterFrequency=5500; S.OcclusionInterpolationTime=.15f;
 }

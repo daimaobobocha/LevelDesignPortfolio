@@ -65,6 +65,7 @@ static int32 ExportGeometry()
 
 int32 UMapBlueprintAuthoringCommandlet::Main(const FString& Params)
 {
+    if (Params.Contains(TEXT("EscapeDoors"))) { extern int32 GenerateEscapeDoors(); return GenerateEscapeDoors(); }
     if (Params.Contains(TEXT("FenceCover"))) { extern int32 GenerateFenceCover(); return GenerateFenceCover(); }
     if (Params.Contains(TEXT("StudyComputerInteraction"))) { extern int32 GenerateStudyComputerInteraction(); return GenerateStudyComputerInteraction(); }
     if (Params.Contains(TEXT("BindEnemyFootstepAnimation"))) { extern int32 BindEnemyFootstepAnimation(); return BindEnemyFootstepAnimation(); }
@@ -79,7 +80,7 @@ int32 UMapBlueprintAuthoringCommandlet::Main(const FString& Params)
     if (Params.Contains(TEXT("ChaseTuning"))) { extern int32 GenerateChaseTuning(); return GenerateChaseTuning(); }
     if (Params.Contains(TEXT("CurtainPrompt"))) { extern int32 GenerateCurtainPrompt(); return GenerateCurtainPrompt(); }
     if (Params.Contains(TEXT("BathroomExitEncounter"))) { extern int32 GenerateBathroomExitEncounter(); return GenerateBathroomExitEncounter(); }
-    if (Params.Contains(TEXT("ThreatWarning"))) { extern int32 GenerateThreatWarning(); return GenerateThreatWarning(); }
+    if (Params.Contains(TEXT("ThreatWarning"))) { extern int32 GenerateThreatWarning(bool); return GenerateThreatWarning(Params.Contains(TEXT("ManagerOnly"))); }
     if (Params.Contains(TEXT("DeathShortcut"))) { extern int32 GenerateDeathShortcut(); return GenerateDeathShortcut(); }
     if (Params.Contains(TEXT("NamedKeyPrompts"))) { extern int32 GenerateKeyNames(); return GenerateKeyNames(); }
     if (Params.Contains(TEXT("MapKnowledge"))) { extern int32 GenerateMapKnowledge(); return GenerateMapKnowledge(); }
@@ -104,6 +105,7 @@ int32 UMapBlueprintAuthoringCommandlet::Main(const FString& Params)
     if (Params.Contains(TEXT("MobileWhiteboard"))) { extern int32 GenerateMobileWhiteboard(); return GenerateMobileWhiteboard(); }
     if (Params.Contains(TEXT("StudyWhiteboard"))) { extern int32 GenerateStudyWhiteboard(); return GenerateStudyWhiteboard(); }
     if (Params.Contains(TEXT("CodeSafe"))) { extern int32 GenerateCodeSafe(); return GenerateCodeSafe(); }
+    if (Params.Contains(TEXT("CheckpointTriggers"))) { extern int32 GenerateCheckpointTriggers(); return GenerateCheckpointTriggers(); }
     if (Params.Contains(TEXT("DeathCheckpoint"))) { extern int32 GenerateDeathCheckpoint(); return GenerateDeathCheckpoint(); }
     if (Params.Contains(TEXT("KeyInteraction"))) { extern int32 GenerateKeyInteraction(); return GenerateKeyInteraction(); }
     if (Params.Contains(TEXT("KeyVisual"))) { extern int32 GenerateKeyVisual(); return GenerateKeyVisual(); }

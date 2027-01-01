@@ -9,4 +9,7 @@ unreal.AssetToolsHelpers.get_asset_tools().import_asset_tasks(tasks)
 for task in tasks:
     assert task.imported_object_paths
     a=unreal.load_asset(task.imported_object_paths[0]);assert a.get_editor_property('num_channels')==1 and a.get_editor_property('duration')<.35
+    # Keep the two positional cues below the player's non-spatial pulse.
+    a.set_editor_property('volume',.32)
+    assert unreal.EditorAssetLibrary.save_loaded_asset(a,False)
     unreal.log('IMPORTED_ENEMY_STEP '+a.get_path_name())

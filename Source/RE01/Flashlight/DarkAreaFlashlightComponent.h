@@ -64,6 +64,7 @@ protected:
 
 private:
     friend class UDarkAreaFlashlightSubsystem;
+    friend class UCheckpointSession;
 
     /** Per-character ownership: a new play session/character starts without the pickup. */
     UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Transient, Category="Dark Area Flashlight|Pickup", meta=(AllowPrivateAccess="true"))

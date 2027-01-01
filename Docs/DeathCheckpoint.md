@@ -1,4 +1,14 @@
-# Death cylinder and first checkpoint
+# House checkpoints
+
+Both `/Game/LVL_LevelBuild` and `/Game/LVL_LevelBuild_Graybox` use the same checkpoint logic. The first snapshot is taken at the car. Each `BP_CheckpointTrigger` replaces it once when the player reaches that trigger. Returning to a used trigger cannot overwrite the latest snapshot.
+
+Choose Return to checkpoint or press R or Enter on the death screen. `UCheckpointSession` holds the snapshot across a reload of the current map. `UHouseInteractionSubsystem` restores the player and level before resuming play. This clears pending interactions and timers from the failed attempt. Starting a new game or quitting discards the snapshot.
+
+The snapshot includes pickups, flashlight permission, keys and locks, opened doors, map discovery, the safe code and lock, the toolbox and fuse, upstairs power, the fence cover, clues and encounter progress. The player returns at full health. An active chase restarts from the saved enemy transform. Animation frames and timer offsets are not saved.
+
+Run `Tools/DeathCheckpoint/test_checkpoint_triggers.py` in UE PIE for both levels (add `-YardGraybox` for the graybox). Repeat each with `-ReversePoints`. The test covers the starting snapshot, both trigger orders, repeated retries, changes on either side of a save and revisiting a used checkpoint.
+
+## Original cylinder demo (historical)
 
 Implemented identically in `/Game/LVL_LevelBuild` and `/Game/LVL_LevelBuild_Graybox`, preserving each map's art and other actors.
 
@@ -15,7 +25,7 @@ Respawn keeps the same pawn and world. Health returns to Max HP, velocity clears
 
 All new runtime behavior is editable Blueprint/UMG. C++ changes are confined to the existing editor authoring/inspection plugin, which generates standard engine nodes. No runtime dependency on that plugin was added.
 
-## Verification
+### Original demo verification
 
 - `RE01Editor Win64 Development` build succeeded with existing API deprecation/compiler-version warnings.
 - Final compilation of the checkpoint, cylinder, death widget, and existing player Blueprint: zero errors and warnings.
@@ -26,7 +36,7 @@ All new runtime behavior is editable Blueprint/UMG. C++ changes are confined to 
 - Test source: `Tools/DeathCheckpoint/test_death_checkpoint.py`. It changes only disposable PIE state, never saves test positions to the maps.
 - Original maps and player asset backed up under `Saved/DeathCheckpoint/Backup_20261219_121154` before writing.
 
-Open either map and Play. The demo cylinder is absent. Existing damage that kills the player still opens the death screen; use the button or Enter/R to return to the starting checkpoint. No additional editor configuration is required.
+The demo cylinder is absent from both maps. No additional editor configuration is required.
 
 ## Zero-key death shortcut
 

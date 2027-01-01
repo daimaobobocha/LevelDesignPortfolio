@@ -7,6 +7,7 @@ static int32 BuildChaseAudio()
     auto* BP=Blueprint(TEXT("BP_ChaseAudioManager"),AActor::StaticClass(),false,TEXT("/Game/Gameplay/ChaseAudio/"));
     Var(BP,TEXT("bChaseAudioActive"),UEdGraphSchema_K2::PC_Boolean,TEXT("false"));
     Var(BP,TEXT("ActiveChaserCount"),UEdGraphSchema_K2::PC_Int,TEXT("0"));
+    Var(BP,TEXT("bHideThreatPresent"),UEdGraphSchema_K2::PC_Boolean,TEXT("false"));
     Var(BP,TEXT("ChaseVolume"),UEdGraphSchema_K2::PC_Real,TEXT("1.0"));
     Var(BP,TEXT("LastRefreshRealTime"),UEdGraphSchema_K2::PC_Real,TEXT("-1"));
     FBlueprintEditorUtils::SetBlueprintOnlyEditableFlag(BP,TEXT("ChaseVolume"),false);
@@ -21,7 +22,8 @@ static int32 BuildChaseAudio()
     auto* P=B.Call(UGameplayStatics::StaticClass(),TEXT("GetPlayerCharacter"),0,300);
     auto* PC=PureCast(B,Player->GeneratedClass,Pin(P,TEXT("ReturnValue")),250,300);
     auto* Valid=B.Call(UKismetSystemLibrary::StaticClass(),TEXT("IsValid"),500,300);Link(PC->GetCastResultPin(),Pin(Valid,TEXT("Object")));
-    auto* ValidGate=B.Branch(500,0);Exec(Zero,ValidGate);Wire(Valid,TEXT("ReturnValue"),ValidGate,TEXT("Condition"));
+    auto* Reset=B.Set(TEXT("bHideThreatPresent"),360,0);Value(Reset,TEXT("bHideThreatPresent"),TEXT("false"));Exec(Zero,Reset);
+    auto* ValidGate=B.Branch(600,0);Exec(Reset,ValidGate);Wire(Valid,TEXT("ReturnValue"),ValidGate,TEXT("Condition"));
     auto* HP=Prop(B,Player->GeneratedClass,TEXT("Current HP"),PC->GetCastResultPin(),750,400);
     auto* Alive=B.Call(UKismetMathLibrary::StaticClass(),TEXT("Greater_DoubleDouble"),1000,400);Link(HP,Pin(Alive,TEXT("A")));Value(Alive,TEXT("B"),TEXT("0"));
     auto* LifeGate=B.Branch(1000,0);Exec(ValidGate,LifeGate);Wire(Alive,TEXT("ReturnValue"),LifeGate,TEXT("Condition"));
@@ -43,7 +45,27 @@ static int32 BuildChaseAudio()
     auto* Count=B.Get(TEXT("ActiveChaserCount"),2700,600);auto* Add=B.Call(UKismetMathLibrary::StaticClass(),TEXT("Add_IntInt"),2950,600);Wire(Count,TEXT("ActiveChaserCount"),Add,TEXT("A"));Value(Add,TEXT("B"),TEXT("1"));
     auto* SetCount=B.Set(TEXT("ActiveChaserCount"),3200,0);Exec(CountGate,SetCount);Wire(Add,TEXT("ReturnValue"),SetCount,TEXT("ActiveChaserCount"));
     auto* Positive=B.Call(UKismetMathLibrary::StaticClass(),TEXT("Greater_IntInt"),1750,1150);Wire(Count,TEXT("ActiveChaserCount"),Positive,TEXT("A"));Value(Positive,TEXT("B"),TEXT("0"));
-    auto* Wanted=B.Branch(2000,1000);Wire(Loop,TEXT("Completed"),Wanted,TEXT("execute"));Wire(Positive,TEXT("ReturnValue"),Wanted,TEXT("Condition"));
+    // Warn during HIDE and the revealed patrol, including observation stops.
+    // Dormant actors have collision disabled. Keep the actual chase count independent.
+    auto* Pending=Prop(B,Enemy->GeneratedClass,TEXT("bSpawnWarningPending"),E->GetCastResultPin(),2750,-650);
+    auto* Patrol=B.Call(AActor::StaticClass(),TEXT("ActorHasTag"),2200,-500);
+    Link(E->GetCastResultPin(),Pin(Patrol,TEXT("self")));Value(Patrol,TEXT("Tag"),TEXT("LivingRoomPatrol"));
+    auto* Revealed=B.Call(AActor::StaticClass(),TEXT("GetActorEnableCollision"),2200,-280);
+    Link(E->GetCastResultPin(),Pin(Revealed,TEXT("self")));
+    auto* Watching=B.Call(UKismetMathLibrary::StaticClass(),TEXT("BooleanAND"),2500,-400);
+    Wire(Patrol,TEXT("ReturnValue"),Watching,TEXT("A"));Wire(Revealed,TEXT("ReturnValue"),Watching,TEXT("B"));
+    auto* Hide=B.Call(UKismetMathLibrary::StaticClass(),TEXT("BooleanOR"),2800,-400);
+    Link(Pending,Pin(Hide,TEXT("A")));Wire(Watching,TEXT("ReturnValue"),Hide,TEXT("B"));
+    auto* AlivePatrol=B.Call(UKismetMathLibrary::StaticClass(),TEXT("BooleanAND"),3000,-400);
+    Wire(Hide,TEXT("ReturnValue"),AlivePatrol,TEXT("A"));Wire(Healthy,TEXT("ReturnValue"),AlivePatrol,TEXT("B"));
+    auto* Threat=B.Call(UKismetMathLibrary::StaticClass(),TEXT("BooleanAND"),3250,-400);
+    Wire(AlivePatrol,TEXT("ReturnValue"),Threat,TEXT("A"));Wire(NotDone,TEXT("ReturnValue"),Threat,TEXT("B"));
+    auto* Alert=B.Branch(3500,-200);Wire(CountGate,TEXT("else"),Alert,TEXT("execute"));Wire(Threat,TEXT("ReturnValue"),Alert,TEXT("Condition"));
+    auto* Mark=B.Set(TEXT("bHideThreatPresent"),3750,-200);Exec(Alert,Mark);Value(Mark,TEXT("bHideThreatPresent"),TEXT("true"));
+    auto* Hiding=B.Get(TEXT("bHideThreatPresent"),1750,1350);
+    auto* Danger=B.Call(UKismetMathLibrary::StaticClass(),TEXT("BooleanOR"),1980,1250);
+    Wire(Positive,TEXT("ReturnValue"),Danger,TEXT("A"));Wire(Hiding,TEXT("bHideThreatPresent"),Danger,TEXT("B"));
+    auto* Wanted=B.Branch(2000,1000);Wire(Loop,TEXT("Completed"),Wanted,TEXT("execute"));Wire(Danger,TEXT("ReturnValue"),Wanted,TEXT("Condition"));
     auto* Active=B.Get(TEXT("bChaseAudioActive"),2000,1450);
     auto* StartGate=B.Branch(2250,1000);Exec(Wanted,StartGate);Wire(Active,TEXT("bChaseAudioActive"),StartGate,TEXT("Condition"));
     auto* Activate=B.Set(TEXT("bChaseAudioActive"),2500,1000);Wire(StartGate,TEXT("else"),Activate,TEXT("execute"));Value(Activate,TEXT("bChaseAudioActive"),TEXT("true"));
@@ -54,7 +76,7 @@ static int32 BuildChaseAudio()
     auto* FadeIn=B.Call(UAudioComponent::StaticClass(),TEXT("FadeIn"),3000,1300);Wire(PlayingGate,TEXT("else"),FadeIn,TEXT("execute"));Wire(Component,TEXT("ChaseAudio"),FadeIn,TEXT("self"));Value(FadeIn,TEXT("FadeInDuration"),TEXT("0.35"));Wire(Volume,TEXT("ChaseVolume"),FadeIn,TEXT("FadeVolumeLevel"));
     auto* EndGate=B.Branch(2250,1800);Wire(Wanted,TEXT("else"),EndGate,TEXT("execute"));Wire(Active,TEXT("bChaseAudioActive"),EndGate,TEXT("Condition"));
     auto* Deactivate=B.Set(TEXT("bChaseAudioActive"),2500,1800);Exec(EndGate,Deactivate);Value(Deactivate,TEXT("bChaseAudioActive"),TEXT("false"));
-    auto* FadeOut=B.Call(UAudioComponent::StaticClass(),TEXT("FadeOut"),2750,1800);Exec(Deactivate,FadeOut);Wire(Component,TEXT("ChaseAudio"),FadeOut,TEXT("self"));Value(FadeOut,TEXT("FadeOutDuration"),TEXT("0.7"));Value(FadeOut,TEXT("FadeVolumeLevel"),TEXT("0"));
+    auto* FadeOut=B.Call(UAudioComponent::StaticClass(),TEXT("FadeOut"),2750,1800);Exec(Deactivate,FadeOut);Wire(Component,TEXT("ChaseAudio"),FadeOut,TEXT("self"));Value(FadeOut,TEXT("FadeOutDuration"),TEXT("3.0"));Value(FadeOut,TEXT("FadeVolumeLevel"),TEXT("0"));
     FGraph T{BP,EG};auto* Tick=T.Event(AActor::StaticClass(),TEXT("ReceiveTick"),0,0);
     auto* Time=T.Call(UGameplayStatics::StaticClass(),TEXT("GetRealTimeSeconds"),0,250);auto* Last=T.Get(TEXT("LastRefreshRealTime"),0,450);
     auto* Since=T.Call(UKismetMathLibrary::StaticClass(),TEXT("Subtract_DoubleDouble"),250,250);Wire(Time,TEXT("ReturnValue"),Since,TEXT("A"));Wire(Last,TEXT("LastRefreshRealTime"),Since,TEXT("B"));
@@ -65,5 +87,5 @@ static int32 BuildChaseAudio()
     if(!Compile(BP))return 3;
     auto* CDO=BP->GeneratedClass->GetDefaultObject<AActor>();CDO->PrimaryActorTick.bCanEverTick=true;CDO->PrimaryActorTick.bTickEvenWhenPaused=true;CDO->PrimaryActorTick.TickInterval=0;
     if(!Save(BP))return 4;
-    UE_LOG(LogTemp,Display,TEXT("CHASE_AUDIO_MANAGER generated: aggregated chase state, 0.35s fade in, 0.7s fade out, death stop and game-paused audio."));return bFailed?5:0;
+    UE_LOG(LogTemp,Display,TEXT("CHASE_AUDIO_MANAGER generated: aggregated chase state, 0.35s fade in, 3s fade out, death stop and game-paused audio."));return bFailed?5:0;
 }

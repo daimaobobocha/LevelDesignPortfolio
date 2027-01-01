@@ -44,6 +44,8 @@ def verify(world,p):
     u.SystemLibrary.execute_console_command(world,'t.OverrideFPS 30')
     yield from wait(.45)
     u.log('AMB door '+str(door.get_actor_location())+' '+str(leaf.get_world_location()))
+    yield from move(-56,200)
+    assert not enemies(),'Ambush before flashlight pickup'
     yield from move(-56,1380)
     assert not enemies()
     if 'OpenFirst' in u.SystemLibrary.get_command_line():
@@ -61,36 +63,55 @@ def verify(world,p):
     yield from press()
     yield from wait(.45)
     assert p.get_component_by_class(u.DarkAreaFlashlightComponent).get_editor_property('has_collected_flashlight')
-    yield from move(-56,1110)
+    # With the flashlight equipped the old trigger must still stay safe.
+    yield from move(-56,1360)
+    assert not enemies(),'Enemy appeared at point-blank range'
+    yield from move(-56,-85)
     yield from aim(u.Vector(-56,1500,660))
     assert not enemies()
+    cp=one('BP_CheckpointStart_C')
+    def alive():return not cp.get_editor_property('bIsDead')
+    def sprint(down):
+        for key in ('LeftShift','W'):u.MenuValidationLibrary.set_player_key(pc,key,down)
+    sprint(True)
     start=now()
     while not enemies():
         assert now()-start<2,p.get_actor_location()
-        p.add_movement_input(u.Vector(0,1,0),.65,True)
         yield
-    p.get_component_by_class(u.CharacterMovementComponent).stop_movement_immediately()
     e,=enemies()
     t=now()
+    separation=e.get_actor_location().y-p.get_actor_location().y
+    assert separation>1300,separation
+    assert p.get_velocity().y>400,p.get_velocity()
     u.log('AMB start '+str((p.get_actor_location(),e.get_actor_location(),e.get_controller(),e.get_editor_property('hidden'))))
     assert e.get_controller() and not e.get_editor_property('hidden')
     assert abs(e.get_actor_location().x+56)<30 and 1500<e.get_actor_location().y<1660
     assert not e.get_editor_property('bSpawnWarningPending')
-    shot=False
-    while e.get_actor_location().y>1270:
-        assert str(e.get_editor_property('EnemyState')).endswith(': 2>'),'Expected chase from spawn'
-        assert now()-t<5,('Enemy stuck',e.get_actor_location(),leaf.get_collision_enabled())
-        if not shot and now()-t>.16:
-            capture('doorway')
-            shot=True
-        if p.get_actor_location().y>565:
-            p.add_movement_input(u.Vector(0,-1,0),.65,True)
+    # Keep sprinting toward danger for a full second before reacting.
+    yield from wait(.6)
+    warning=one('BP_ThreatWarningManager_C').get_editor_property('ThreatWidget')
+    assert str(warning.get_editor_property('ThreatLabel').get_text())=='RUN'
+    capture('doorway')
+    yield from wait(.5)
+    assert alive()
+    u.log('AMB reaction %.2fs, initial distance %.2fm'%(now()-t,separation/100))
+    # Turn over a quarter second instead of instantly reversing input.
+    turn=now()
+    while now()-turn<.25:
+        pc.set_control_rotation(u.Rotator(yaw=90-180*(now()-turn)/.25))
         yield
+    pc.set_control_rotation(u.Rotator(yaw=-90))
+    while p.get_actor_location().y>0:
+        assert alive() and now()-t<5,('Could not retreat',p.get_actor_location())
+        assert str(e.get_editor_property('EnemyState')).endswith(': 2>'),'Expected chase from spawn'
+        yield
+    sprint(False)
+    assert alive() and e.get_actor_location().y<1270,('Enemy stuck',e.get_actor_location())
     capture('corridor')
     u.log('AMB crossed '+str(e.get_actor_location()))
     e.destroy_actor()
     yield from wait(.3)
-    yield from move(-56,1360)
+    yield from move(-56,200)
     yield from wait(.4)
     assert not enemies(),'Ambush repeated on return'
     u.log('AMB PASS '+level)
@@ -98,8 +119,13 @@ def verify(world,p):
 def end():
     u.unregister_slate_post_tick_callback(handle)
     editor.editor_request_end_play()
-    u.EditorPythonScripting.set_keep_python_script_alive(False)
-    u.SystemLibrary.quit_editor()
+    # Allow the queued PIE shutdown to finish before tearing down the editor.
+    def shutdown(dt):
+        if u.get_editor_subsystem(u.UnrealEditorSubsystem).get_game_world():return
+        u.unregister_slate_post_tick_callback(close_handle)
+        u.EditorPythonScripting.set_keep_python_script_alive(False)
+        u.SystemLibrary.quit_editor()
+    close_handle=u.register_slate_post_tick_callback(shutdown)
 def tick(dt):
     global task
     try:

@@ -1,10 +1,16 @@
 // Editor authoring only. All runtime behavior remains editable Blueprint.
-static int32 BuildThreatWarning()
+static int32 BuildWarningManager(UBlueprint* Enemy,UBlueprint* Player,UWidgetBlueprint* W,USoundBase* Sound);
+static int32 BuildThreatWarning(bool ManagerOnly=false)
 {
     auto* Enemy=LoadObject<UBlueprint>(nullptr,TEXT("/Game/FirstPerson/Blueprints/BP_Enemy_v2.BP_Enemy_v2"));
     auto* Player=LoadObject<UBlueprint>(nullptr,TEXT("/Game/Variant_Shooter/Blueprints/BP_ShooterCharacter.BP_ShooterCharacter"));
     auto* Sound=LoadObject<USoundBase>(nullptr,TEXT("/Game/SFX/EnemyFootsteps/S_EnemyArrivalWarning.S_EnemyArrivalWarning"));
     if(!Enemy||!Player||!Sound)return 1;
+    if(ManagerOnly)
+    {
+        auto* W=LoadObject<UWidgetBlueprint>(nullptr,TEXT("/Game/UI/Threat/WBP_ThreatPrompt.WBP_ThreatPrompt"));
+        return W ? BuildWarningManager(Enemy,Player,W,Sound) : 1;
+    }
     Var(Enemy,TEXT("bSpawnWarningEnabled"),UEdGraphSchema_K2::PC_Boolean,TEXT("true"));
     Var(Enemy,TEXT("bSpawnWarningPending"),UEdGraphSchema_K2::PC_Boolean,TEXT("false"));
     Var(Enemy,TEXT("bThreatRunLatched"),UEdGraphSchema_K2::PC_Boolean,TEXT("false"));
@@ -48,14 +54,22 @@ static int32 BuildThreatWarning()
     if(!Compile(W))return 5;
     auto* WD=W->GeneratedClass->GetDefaultObject<UUserWidget>();WD->SetIsFocusable(false);WD->SetVisibility(ESlateVisibility::HitTestInvisible);WD->SetRenderOpacity(0);
     if(!Save(W))return 6;
+    return BuildWarningManager(Enemy,Player,W,Sound);
+}
 
+static int32 BuildWarningManager(UBlueprint* Enemy,UBlueprint* Player,UWidgetBlueprint* W,USoundBase* Sound)
+{
+    auto* Range=LoadObject<USoundAttenuation>(nullptr,TEXT("/Game/SFX/EnemyFootsteps/SA_EnemyFootsteps.SA_EnemyFootsteps"));
+    if(!Range)return 1;
     auto* BP=Blueprint(TEXT("BP_ThreatWarningManager"),AActor::StaticClass(),false,TEXT("/Game/Gameplay/Threat/"));
     Var(BP,TEXT("ThreatWidget"),UEdGraphSchema_K2::PC_Object,TEXT(""),W->GeneratedClass);
     for(auto Name:{TEXT("PendingCount"),TEXT("RunCount"),TEXT("DesiredMode")})Var(BP,Name,UEdGraphSchema_K2::PC_Int,TEXT("0"));
     Var(BP,TEXT("FrameDelta"),UEdGraphSchema_K2::PC_Real,TEXT("0"));
     auto* AudioNode=BP->SimpleConstructionScript->FindSCSNode(TEXT("WarningAudio"));
     if(!AudioNode){AudioNode=BP->SimpleConstructionScript->CreateNode(UAudioComponent::StaticClass(),TEXT("WarningAudio"));BP->SimpleConstructionScript->AddNode(AudioNode);}
-    auto* Audio=CastChecked<UAudioComponent>(AudioNode->ComponentTemplate);Audio->SetSound(Sound);Audio->bAutoActivate=false;Audio->bAutoDestroy=false;Audio->bIsUISound=false;Audio->bAllowSpatialization=false;Audio->SetVolumeMultiplier(1.0f);
+    auto* Audio=CastChecked<UAudioComponent>(AudioNode->ComponentTemplate);Audio->SetSound(Sound);Audio->bAutoActivate=false;Audio->bAutoDestroy=false;Audio->bIsUISound=false;
+    // Match the live foot contacts' range. The final warning should be a little softer than the first real step.
+    Audio->bAllowSpatialization=true;Audio->AttenuationSettings=Range;Audio->SetVolumeMultiplier(.27f);
     auto* Refresh=Function(BP,TEXT("RefreshThreats"));auto* Present=Function(BP,TEXT("PresentThreat"));auto* Visual=Function(BP,TEXT("UpdateThreatVisual"));auto* Clear=Function(BP,TEXT("ClearThreat"));auto* EventsGraph=Events(BP);
     if(!Compile(BP))return 7;
     {
@@ -67,7 +81,14 @@ static int32 BuildThreatWarning()
         auto* PendingValue=Prop(B,Enemy->GeneratedClass,TEXT("bSpawnWarningPending"),E->GetCastResultPin(),1250,400);
         auto* PendingGate=B.Branch(1500,0);Wire(Loop,TEXT("LoopBody"),PendingGate,TEXT("execute"));Link(PendingValue,Pin(PendingGate,TEXT("Condition")));
         auto Increment=[&](const TCHAR* Name,int X,int Y){auto* Get=B.Get(Name,X,Y+150);auto* Add=B.Call(UKismetMathLibrary::StaticClass(),TEXT("Add_IntInt"),X+200,Y+150);Wire(Get,Name,Add,TEXT("A"));Value(Add,TEXT("B"),TEXT("1"));auto* Set=B.Set(Name,X+400,Y);Wire(Add,TEXT("ReturnValue"),Set,Name);return Set;};
-        auto* AddPending=Increment(TEXT("PendingCount"),1700,0);Exec(PendingGate,AddPending);
+        auto* Origin=B.Call(AActor::StaticClass(),TEXT("K2_GetActorLocation"),1440,-620);
+        Link(E->GetCastResultPin(),Pin(Origin,TEXT("self")));
+        auto* Feet=B.Call(UKismetMathLibrary::StaticClass(),TEXT("Subtract_VectorVector"),1700,-560);
+        Wire(Origin,TEXT("ReturnValue"),Feet,TEXT("A"));Value(Feet,TEXT("B"),TEXT("0,0,85"));
+        auto* Source=B.Get(TEXT("WarningAudio"),1700,-240);
+        auto* Locate=B.Call(USceneComponent::StaticClass(),TEXT("K2_SetWorldLocation"),1960,-460);
+        Exec(PendingGate,Locate);Wire(Source,TEXT("WarningAudio"),Locate,TEXT("self"));Wire(Feet,TEXT("ReturnValue"),Locate,TEXT("NewLocation"));
+        auto* AddPending=Increment(TEXT("PendingCount"),1700,0);Exec(Locate,AddPending);
         auto* State=Prop(B,Enemy->GeneratedClass,TEXT("EnemyState"),E->GetCastResultPin(),1500,650);
         auto* Chasing=B.Call(UKismetMathLibrary::StaticClass(),TEXT("EqualEqual_ByteByte"),1750,650);Link(State,Pin(Chasing,TEXT("A")));Value(Chasing,TEXT("B"),TEXT("2"));
         auto* Latch=Prop(B,Enemy->GeneratedClass,TEXT("bThreatRunLatched"),E->GetCastResultPin(),1750,850);

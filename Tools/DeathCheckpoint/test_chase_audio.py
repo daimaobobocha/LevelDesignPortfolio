@@ -8,6 +8,8 @@ state={'start':time.monotonic(),'ready':0}
 bus=unreal.load_asset('/Game/SFX/Chase/SMX_ChaseTension');assert bus
 bus.set_editor_property('auto_disable',False) # Capture-only; preserve silence in output timeline.
 editor=unreal.get_editor_subsystem(unreal.LevelEditorSubsystem)
+level='LVL_LevelBuild_Graybox' if 'YardGraybox' in unreal.SystemLibrary.get_command_line() else 'LVL_LevelBuild'
+assert editor.load_level('/Game/'+level)
 # This isolated PIE scenario starts after the bathroom crossing. Never save this override.
 next(a for a in unreal.get_editor_subsystem(unreal.EditorActorSubsystem).get_all_level_actors() if a.actor_has_tag('LivingRoomPatrol')).set_editor_property('bWaitForBathroomExit',False)
 unreal.EditorPythonScripting.set_keep_python_script_alive(True)
@@ -18,37 +20,49 @@ def scenario(world,player):
     audio=manager.get_component_by_class(unreal.AudioComponent)
     assert audio and audio.get_editor_property('sound').get_name()=='S_ChaseTensionLoop'
     assert not audio.get_editor_property('is_ui_sound')
+    assert not audio.get_editor_property('allow_spatialization')
+    assert audio.get_editor_property('sound').get_editor_property('looping')
     report['map']=unreal.GameplayStatics.get_current_level_name(world)
     next(a for a in actors if a.get_class().get_name()=='BP_MenuInput_C').get_editor_property('MenuWidget').call_method('ResumeGame')
     unreal.SystemLibrary.execute_console_command(world,'t.MaxFPS 30')
     player.get_component_by_class(unreal.CharacterMovementComponent).disable_movement()
+    assert enemy.get_editor_property('bSpawnWarningPending')
+    unreal.AudioMixerLibrary.start_recording_output(world,65,bus);record_start=time.monotonic()
+    def stamp():return time.monotonic()-record_start
+    def active():return manager.get_editor_property('bChaseAudioActive')
+    yield .35
+    assert active() and audio.is_playing(),'Missing heartbeat during HIDE'
+    assert manager.get_editor_property('ActiveChaserCount')==0
+    report['windows']['warning']=[stamp(),None]
+    # The arrival warning restores walking when it ends. Freeze only after that.
+    while enemy.get_editor_property('bSpawnWarningPending'):
+        assert active() and audio.is_playing()
+        yield .05
+    report['windows']['warning'][1]=stamp()
     # Hold the enemy still and outside its lethal 150 cm attack range for this isolated audio test.
     enemy.get_controller().stop_movement()
     enemy.get_component_by_class(unreal.CharacterMovementComponent).disable_movement()
     assert manager.get_editor_property('ChaseVolume')==1.0
-    unreal.AudioMixerLibrary.start_recording_output(world,65,bus);record_start=time.monotonic()
-    def stamp():return time.monotonic()-record_start
-    def active():return manager.get_editor_property('bChaseAudioActive')
     def alive():return unreal.SystemLibrary.is_valid(enemy)
     def reveal():
         origin=enemy.get_actor_location();forward=enemy.get_actor_forward_vector();right=enemy.get_actor_right_vector()
         for offset in (forward*230,forward*260,forward*220+right*65,forward*220-right*65,right*230,right*-230,forward*-230):
             player.set_actor_location(origin+offset,False,True)
             if enemy.call_method('CanSeePlayer'):return
-    report['windows']['quiet']=[stamp(),None];yield 1
-    assert not active() and not audio.is_playing(),'Patrol unexpectedly started chase ambience'
-    report['windows']['quiet'][1]=stamp();report['checks'].append('patrol_silent')
+    report['windows']['patrol']=[stamp(),None];yield 1
+    assert active() and audio.is_playing(),'Heartbeat stopped at reveal'
+    report['windows']['patrol'][1]=stamp();report['checks'].append('heartbeat_from_hide_through_patrol')
     reveal();start=stamp()
     while stamp()-start<6:
         assert alive()
         if str(enemy.get_editor_property('EnemyState')).endswith(': 2>'):break
-        assert not active(),'Observation started chase audio early'
+        assert active() and audio.is_playing(),'Heartbeat dropped during observation'
         yield .05
     else:raise AssertionError('No natural chase')
     yield .45
     assert active() and audio.is_playing(),'No audio on chase'
     assert manager.get_editor_property('ActiveChaserCount')==1
-    report['checks'].append('only_chase_starts_audio')
+    report['checks'].append('heartbeat_continues_into_chase')
     report['windows']['chase']=[stamp(),None]
     start=stamp()
     while stamp()-start<(1.5 if death else 14):
@@ -82,12 +96,23 @@ def scenario(world,player):
         report['checks'].append('six_second_loss_survives_and_reacquisition_resets_timer')
         player.set_actor_location(unreal.Vector(-5000,-5000,300),False,True)
         start=stamp();last_seen=enemy.get_editor_property('LastSeenTime')
-        while alive() and stamp()-start<12:yield .05
+        while alive() and stamp()-start<12:
+            assert active() and audio.is_playing(),'Heartbeat stopped during lost-target search'
+            yield .05
         assert not alive(),'Lost chase did not despawn'
         lost_seconds=unreal.GameplayStatics.get_time_seconds(world)-last_seen
         assert 9.95<=lost_seconds<=10.5,('Wrong lost-target timeout',lost_seconds)
         report['despawn_after_last_seen_seconds']=lost_seconds
-        report['despawn_audio_seconds']=stamp();yield 1.2
+        report['despawn_audio_seconds']=stamp()
+        yield .2
+        assert audio.is_playing() and not active(),'Expected fade only after the last chaser vanished'
+        while audio.is_playing() and stamp()-report['despawn_audio_seconds']<3.5:
+            assert not active(),'Chase restarted during fade-out'
+            yield .03
+        fade_seconds=stamp()-report['despawn_audio_seconds']
+        report['fade_seconds']=fade_seconds
+        # The manager refreshes every 100 ms; allow for the audio buffer and PIE polling.
+        assert 2.9<=fade_seconds<=3.35,('Expected a three-second fade',fade_seconds)
         assert not active() and not audio.is_playing(),'Chase audio did not finish fading out'
         report['windows']['stopped']=[stamp(),None];yield 1
         report['windows']['stopped'][1]=stamp()

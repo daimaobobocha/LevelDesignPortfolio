@@ -80,6 +80,7 @@ static UTexture2D* StudyChatQR()
             Pixels[Y*Side+X]=(Y>=4 && Y<25 && X>=4 && X<25 && (Rows[Y-4] & (1u<<(24-X))))
                 ? FColor(12,29,48) : FColor::White;
     auto* Tex=LoadObject<UTexture2D>(nullptr,TEXT("/Game/Props/StudyPC/T_ChatQR.T_ChatQR"),nullptr,LOAD_NoWarn);
+    if(Tex && FParse::Param(FCommandLine::Get(),TEXT("ReuseStudyBackdrops")))return Tex;
     if(!Tex)
     {
         Tex=NewObject<UTexture2D>(CreatePackage(TEXT("/Game/Props/StudyPC/T_ChatQR")),TEXT("T_ChatQR"),RF_Public|RF_Standalone);
@@ -295,6 +296,7 @@ static void StudyLoginLayout(UWidgetBlueprint* W)
     Label(TEXT("MessageTo"),TEXT("To:"),16,49,85,17,Muted);
     Label(TEXT("Recipient"),TEXT("User 01 <user01@mail.com>"),94,49,420,17,Ink);
     Label(TEXT("BirthdayDate"),TEXT(""),419,9,149,18,Navy,TEXT("Bold"))->SetJustification(ETextJustify::Right);
+    Label(TEXT("BirthdayDateFormat"),TEXT("mm/dd/yy"),419,43,149,16,Muted)->SetJustification(ETextJustify::Right);
     Rect(TEXT("LetterRule"),0,92,583,2,Rule);
     Label(TEXT("Greeting"),TEXT("Happy 18th Birthday!"),24,107,540,24,Ink,TEXT("Bold"));
     Label(TEXT("BirthdayWish"),TEXT("We hope you get a break from classes"),24,161,540,18,Ink);

@@ -422,6 +422,7 @@ static UBlueprint* InputBlueprint(UWidgetBlueprint* Widget)
 #include "GenerateToolboxInteraction.inl"
 #include "GenerateFenceCover.inl"
 #include "GenerateDeathCheckpoint.inl"
+#include "GenerateCheckpointTriggers.inl"
 #include "GenerateDeathShortcut.inl"
 #include "InspectEnemyPatrol.inl"
 #include "GenerateKitchenPatrol.inl"
@@ -429,6 +430,7 @@ static UBlueprint* InputBlueprint(UWidgetBlueprint* Widget)
 #include "GenerateSofaDetour.inl"
 #include "GenerateEnemyFootsteps.inl"
 #include "GenerateChaseAudio.inl"
+#include "GenerateEscapeDoors.inl"
 #include "GenerateEnemyContactDeath.inl"
 #include "GenerateChaseTuning.inl"
 #include "GenerateThreatWarning.inl"
@@ -453,14 +455,16 @@ int32 FixMapProjection()
 }
 
 int32 GenerateDeathCheckpoint() { return MapAuthoring::BuildDeathCheckpoint(); }
+int32 GenerateCheckpointTriggers() { return MapAuthoring::BuildCheckpointTriggers(); }
 int32 GenerateDeathShortcut() { return MapAuthoring::BuildDeathShortcut(); }
 int32 InspectEnemyPatrol() { return MapAuthoring::InspectEnemyPatrol(); }
 int32 GenerateKitchenPatrol() { return MapAuthoring::BuildKitchenPatrol(); }
 int32 GenerateChaseDespawn() { return MapAuthoring::BuildChaseDespawn(); }
 int32 GenerateChaseAudio() { return MapAuthoring::BuildChaseAudio(); }
+int32 GenerateEscapeDoors() { return MapAuthoring::BuildEscapeDoors(); }
 int32 GenerateEnemyContactDeath() { return MapAuthoring::BuildEnemyContactDeath(); }
 int32 GenerateChaseTuning() { return MapAuthoring::BuildChaseTuning(); }
-int32 GenerateThreatWarning() { return MapAuthoring::BuildThreatWarning(); }
+int32 GenerateThreatWarning(bool ManagerOnly) { return MapAuthoring::BuildThreatWarning(ManagerOnly); }
 int32 GenerateBathroomExitEncounter() { return MapAuthoring::BuildBathroomExitEncounter(); }
 int32 GenerateCurtainPrompt() { return MapAuthoring::BuildCurtainPrompt(); }
 int32 GenerateSofaDetour() { return MapAuthoring::BuildSofaDetour(); }

@@ -9,6 +9,7 @@ class UMaterialInterface;
 class UPostProcessComponent;
 class UTextRenderComponent;
 class SWidget;
+class UWidget;
 
 UCLASS()
 class RE01_API UHouseInteractionSubsystem : public UTickableWorldSubsystem
@@ -30,6 +31,14 @@ protected:
     }
 
 private:
+    friend class UCheckpointSession;
+    TWeakObjectPtr<AActor> Checkpoint;
+    TWeakObjectPtr<AActor> StudyComputer;
+    void OnScreenRemoved(UWidget* Widget);
+    bool bCheckpointReady=false;
+    bool bAwaitingRetry=false;
+    UFUNCTION()
+    void OnCheckpointConsumed(AActor* Trigger);
     UPROPERTY()
     TObjectPtr<UMaterialInterface> Outline;
     TWeakObjectPtr<UPostProcessComponent> Effects;
@@ -37,10 +46,39 @@ private:
     TWeakObjectPtr<AActor> Highlighted;
     TWeakObjectPtr<UBoxComponent> Barrier;
     TWeakObjectPtr<UBoxComponent> SpawnBarrier;
+    void CreateSpawnBarrier(const FVector& Start);
+    void UpdateSpawnBarrier(const APawn& Player);
+    void RemoveSpawnBarrier();
+    UPROPERTY()
+    TObjectPtr<class UStaticMesh> BoundaryPlane;
+    UPROPERTY()
+    TObjectPtr<UMaterialInterface> BoundaryMaterial;
+    TWeakObjectPtr<class UStaticMeshComponent> BoundarySigns;
+    TWeakObjectPtr<class UMaterialInstanceDynamic> BoundaryFade;
+    double PushStart=-1.;
+    double LeftBoundary=-1.;
+    uint8 OutdoorVisits=0;
+    double DriveStartX=0;
+    void DiscoverGrounds(const APawn& Player);
+    void OnScreenAdded(UWidget* Widget, ULocalPlayer* LocalPlayer);
+    TWeakObjectPtr<class UUserWidget> PendingMap;
+    void UpdateGroundMap(UUserWidget& Map, const APawn& Player);
     TWeakObjectPtr<AActor> FenceCover;
     UPROPERTY(Transient)
     TSubclassOf<APawn> BalconyEnemyClass;
+    TWeakObjectPtr<APawn> KitchenPatrol;
     TWeakObjectPtr<APawn> BalconyEnemy;
+    bool bHallEncountered=false;
+    bool bUpstairsIntercepted=false;
+    bool bKitchenIntercepted=false;
+    double KitchenSightDeadline=-1.;
+    TWeakObjectPtr<AActor> PassageDoor;
+    FVector PassageCenter=FVector::ZeroVector;
+    FVector PassageDirection=FVector::ZeroVector;
+    double PassageDeadline=0;
+    bool StartChaseAt(const FVector& Location,const FVector& Direction);
+    void CheckEscapeRoutes(APawn& Player,APlayerController& PC);
+    void UpdatePassage(const APawn& Player);
     void TryBalconyAmbush(APawn& Player);
     void FollowHallway(const APawn& Player);
     TSharedPtr<SWidget> CrouchHint;

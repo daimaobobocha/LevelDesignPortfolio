@@ -13,6 +13,7 @@ for t in tasks:
     assert t.imported_object_paths
     a=unreal.load_asset(t.imported_object_paths[0]);a.set_editor_property('looping',True)
     a.set_editor_property('sound_submix_object',bus)
+    if a.get_name()=='S_ChaseTensionLoop':a.set_editor_property('volume',1.25)
     assert 11<a.get_editor_property('duration')<12
     unreal.EditorAssetLibrary.save_loaded_asset(a,only_if_is_dirty=False)
 unreal.log('CHASE_AUDIO_IMPORTED four loops and dedicated submix')

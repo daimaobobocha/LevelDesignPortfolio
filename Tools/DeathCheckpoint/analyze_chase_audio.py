@@ -9,7 +9,8 @@ def rms(start,end):
     p=a[round(start*rate):round(end*rate)];assert len(p)>0
     return float(np.sqrt(np.mean(p*p)))
 levels={name:rms(start+.2,end-.1) for name,(start,end) in report['windows'].items()}
-assert levels['chase']>.0002,('Missing chase audio',levels)
+for name in ('warning','patrol','chase'):
+    assert levels[name]>.015,('Missing or quiet heartbeat',name,levels)
 for name in ('quiet','pause','stopped'):
     if name in levels:assert levels[name]<.0001,('Unexpected audio',name,levels[name])
 start,end=report['windows']['chase']

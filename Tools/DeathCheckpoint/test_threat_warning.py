@@ -22,6 +22,8 @@ def scenario(world,p):
     def pending():return enemy.get_editor_property('bSpawnWarningPending')
     def sample():report['samples'].append({'time':now(),'pending':pending() if unreal.SystemLibrary.is_valid(enemy) else False,'mode':manager.get_editor_property('DesiredMode'),'alpha':alpha(),'text':str(label.get_text()),'audio_playing':audio.is_playing()})
     assert pending() and enemy.get_editor_property('hidden') and not enemy.get_actor_enable_collision()
+    # The warning now originates in the kitchen, beyond earshot of the roadside spawn.
+    p.set_actor_location(unreal.Vector(1000,650,298),False,True)
     unreal.AudioMixerLibrary.start_recording_output(world,60,bus)
     capture_start=time.monotonic();report['record_start_game_time']=now()
     next(a for a in actors if a.get_class().get_name()=='BP_MenuInput_C').get_editor_property('MenuWidget').call_method('ResumeGame')
@@ -29,6 +31,8 @@ def scenario(world,p):
     unreal.SystemLibrary.execute_console_command(world,'DisableAllScreenMessages')
     origin=enemy.get_actor_location();start=now();yield .2
     assert str(label.get_text())=='HIDE' and alpha()==1 and audio.is_playing()
+    assert audio.get_editor_property('allow_spatialization')
+    assert (audio.get_world_location()-origin).length()<100
     unreal.MenuValidationLibrary.capture_gameplay_frame(p,str(out/'hide.png'))
     report['checks'].append('hide_and_clear_warning_audio_before_spawn')
     if 'WarningDeathTest' in unreal.SystemLibrary.get_command_line():
