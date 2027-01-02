@@ -1,4 +1,5 @@
 #include "StudyMagazine.h"
+#include "HouseInteractionSubsystem.h"
 #include "ItemAim.h"
 #include "Components/BoxComponent.h"
 #include "Components/TextRenderComponent.h"
@@ -163,6 +164,8 @@ void AStudyMagazine::Read()
     if (!bFocused || !CanRead(PC) || !UGameplayStatics::SetGamePaused(this,true)) return;
     SetFocus(false);
     bReading=true;
+    if(auto* House=GetWorld()->GetSubsystem<UHouseInteractionSubsystem>())
+        House->RecordMagazine();
     PC->PushInputComponent(ReaderInput);
     Overlay=SNew(SOverlay).Visibility(EVisibility::HitTestInvisible)
         +SOverlay::Slot()

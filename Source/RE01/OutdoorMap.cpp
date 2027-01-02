@@ -1,4 +1,6 @@
 #include "HouseInteractionSubsystem.h"
+#include "ReadingFiles.h"
+#include "Components/Button.h"
 #include "Blueprint/UserWidget.h"
 #include "Blueprint/WidgetTree.h"
 #include "Components/Border.h"
@@ -146,10 +148,19 @@ void UHouseInteractionSubsystem::DiscoverGrounds(const APawn& Player)
 void UHouseInteractionSubsystem::OnScreenAdded(UWidget* Widget,ULocalPlayer*)
 {
     if(!Widget || Widget->GetWorld()!=GetWorld())return;
+    if(OpeningMenu.IsValid())HideOpeningOverlay(Widget);
     const FName Type=Widget->GetClass()->GetFName();
+    if(Type==TEXT("WBP_GameMenu_C"))
+    {
+        auto& Menu=*CastChecked<UUserWidget>(Widget);
+        ShowOpeningShot(Menu);
+        UReadingFiles::Install(Menu,*this);
+    }
     if(Type==TEXT("WBP_CodeSafe_C") || Type==TEXT("WBP_StudyLogin_C"))
     {
         PasswordScreen=Cast<UUserWidget>(Widget);
+        if(auto* Read=Cast<UButton>(PasswordScreen->GetWidgetFromName(TEXT("BirthdayButton"))))
+            Read->OnClicked.AddUniqueDynamic(this,&UHouseInteractionSubsystem::RecordBirthdayMail);
         LastPasswordInput.Reset();
     }
     // Let ToggleMap finish its Blueprint projection and floor selection first.

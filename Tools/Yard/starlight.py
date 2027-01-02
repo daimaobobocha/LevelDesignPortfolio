@@ -88,7 +88,6 @@ def verify(actors):
 PASSIVE_PROPS = (
     '/Game/Gameplay/Flashlight/M_FlashlightGrip',
     '/Game/Gameplay/Flashlight/M_FlashlightMetal',
-    '/Game/Gameplay/Keys/M_KeyBrass',
     '/Game/Gameplay/CodeSafe/M_SafeMetal',
     '/Game/Gameplay/CodeSafe/M_SafeTrim',
     '/Game/Gameplay/CodeSafe/M_SafeInset',

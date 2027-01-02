@@ -154,6 +154,8 @@ struct FHouseSnapshot
     bool bKitchenPatrolFinished = false;
     bool bHallEncountered = false;
     bool bGateTried = false;
+    bool bReadMagazine = false;
+    TMap<FName,FText> BirthdayMail;
     bool bUpstairsIntercepted = false;
     bool bKitchenIntercepted = false;
     double KitchenSightRemaining = -1.;
@@ -210,6 +212,8 @@ void UCheckpointSession::Capture(UHouseInteractionSubsystem& House, const AActor
     }
     State->bHallEncountered = House.bHallEncountered;
     State->bGateTried = House.bGateTried;
+    State->bReadMagazine = House.bReadMagazine;
+    State->BirthdayMail = House.BirthdayMail;
     State->bUpstairsIntercepted = House.bUpstairsIntercepted;
     State->bKitchenIntercepted = House.bKitchenIntercepted;
     if(House.BalconyEnemy.IsValid() && !House.bKitchenIntercepted)
@@ -311,6 +315,8 @@ void UCheckpointSession::BeginHouse(UHouseInteractionSubsystem& House, APawn& Pl
     }
     House.bHallEncountered = State.bHallEncountered;
     House.bGateTried = State.bGateTried;
+    House.bReadMagazine = State.bReadMagazine;
+    House.BirthdayMail = State.BirthdayMail;
     House.bHadFlashlight = State.bFlashlight;
     House.WalkingTime = 2.;
 

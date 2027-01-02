@@ -53,7 +53,7 @@ static int32 BuildCheckpointTriggers()
     auto* Subtitle=Cast<UTextBlock>(Screen->WidgetTree->FindWidget(TEXT("MenuSubtitle")));
     if(!Label || !Subtitle)return 3;
     Label->SetText(FText::FromString(TEXT("LAST CHECKPOINT")));
-    Subtitle->SetText(FText::FromString(TEXT("返回上一个记录点，继续探索")));
+    Subtitle->SetText(FText::FromString(TEXT("Continue from your last checkpoint.")));
     FBlueprintEditorUtils::MarkBlueprintAsModified(Screen);
     return Compile(Screen) && Save(BP) && Save(Screen) ? 0 : 4;
 }

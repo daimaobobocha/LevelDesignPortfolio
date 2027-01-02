@@ -1,10 +1,12 @@
 """Generate a portable mechanical typewriter in centimetres. The keys face FBX +Y."""
-import math,tempfile
+import math,tempfile,sys
 from pathlib import Path
 import painted_mesh as m
 from painted_mesh import box
 
-out=Path(tempfile.gettempdir())/'RE01_Typewriter'
+cell='--cell' in sys.argv
+hd=cell and '--hd' in sys.argv
+out=Path(tempfile.gettempdir())/('RE01Basement' if cell else 'RE01_Typewriter')
 out.mkdir(exist_ok=True)
 ink,iron,teal,trim,ivory,brass='101617','2C3232','155858','388680','F4DEAF','CE974D'
 
@@ -51,6 +53,7 @@ for row,count in enumerate([10,10,11,12]):
         drum(x,y,z,1.19,.78,iron,n=12)
         drum(x,y,z+.45,1.14,.18,brass,n=12)
         drum(x,y,z+.59,.98,.14,ivory if col or row else 'AA301F',n=12)
+        if hd:continue
         box(x,y,z+.68,.13,.68,.055,ink)
         box(x+.11,y+(col%3-1)*.22,z+.68,.42,.11,.055,ink)
 box(0,15.6,6.2,19,1,1.6,iron)
@@ -80,16 +83,20 @@ box(21,-.5,21.2,5,.72,.8,brass,-18)
 box(23,-.5,22.1,2.5,1.5,1.2,iron,-18)
 # Typed sheet with a red margin and a mechanical ruler.
 box(0,-12,27.3,23,.23,20.5,'F4E8C9')
-box(9.9,-11.85,28,.1,.12,18.8,'B75841')
-for j in range(7):
+if not hd:box(9.9,-11.85,28,.1,.12,18.8,'B75841')
+for j in range(0 if hd else 7):
     for i in range(4):
         box(6.7-i*4.5,-11.84,29-j*1.05,2.3+((j*3+i)%4)*.45,.09,.16,'61534B')
 letters=[[7,4,7,1,7],[2,5,7,5,5],[5,5,5,5,2],[7,4,6,4,7]]
-for k,rows in enumerate(letters):
+for k,rows in enumerate([] if cell else letters):
     for j,bits in enumerate(rows):
         for i in range(3):
             if bits & (4>>i):box(5.6-(4*k+i)*.8,-11.8,35-j*.8,.81,.14,.81,ink)
 box(0,-9.75,18.3,33,.65,1.65,brass)
 for i in range(-30,31):box(i*.5,-9.38,18.45,.1,.12,1 if i%5==0 else .5,ink)
-m.export(out/'SM_Typewriter.fbx')
+if hd:
+    from cell_uv import surface
+    m.export(out/(surface('Writer')+'.fbx'))
+else:
+    m.export(out/('SM_CellTypewriter.fbx' if cell else 'SM_Typewriter.fbx'))
 

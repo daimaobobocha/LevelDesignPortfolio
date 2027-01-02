@@ -79,16 +79,16 @@ static void GameMenuLayout(UWidgetBlueprint* BP)
     };
     Center(TEXT("Eyebrow"),TEXT("RESIDENCE / EXPLORATION"),16,190,30,FLinearColor(.25,.66,.6,1));
     Center(TEXT("MenuTitle"),TEXT("RE01"),68,242,112,FLinearColor(.88,.93,.94,1));
-    Center(TEXT("MenuSubtitle"),TEXT("探索这座房子"),21,365,44,FLinearColor(.5,.64,.68,1));
+    Center(TEXT("MenuSubtitle"),TEXT("Explore the house."),21,365,44,FLinearColor(.5,.64,.68,1));
     auto* Rule=Tree->ConstructWidget<UBorder>(UBorder::StaticClass(),TEXT("Accent")); Rule->SetBrushColor(FLinearColor(.1,.6,.48,1)); Place(Canvas,Rule,608,435,64,3);
-    auto* Primary=Button(Tree,TEXT("PrimaryButton"),TEXT("开始游戏")); Primary->SetBackgroundColor(FLinearColor(.09,.35,.29,1));
+    auto* Primary=Button(Tree,TEXT("PrimaryButton"),TEXT("Start Game")); Primary->SetBackgroundColor(FLinearColor(.09,.35,.29,1));
     auto* PrimaryLabel=CastChecked<UTextBlock>(Primary->GetChildAt(0)); PrimaryLabel->bIsVariable=true;
     PrimaryLabel->SetFont(FSlateFontInfo(LoadObject<UObject>(nullptr,TEXT("/Engine/EngineFonts/Roboto.Roboto")),26,TEXT("Regular")));
     Place(Canvas,Primary,420,480,440,76);
-    auto* Quit=Button(Tree,TEXT("QuitButton"),TEXT("退出游戏"));
+    auto* Quit=Button(Tree,TEXT("QuitButton"),TEXT("Quit Game"));
     CastChecked<UTextBlock>(Quit->GetChildAt(0))->SetFont(FSlateFontInfo(LoadObject<UObject>(nullptr,TEXT("/Engine/EngineFonts/Roboto.Roboto")),24,TEXT("Regular")));
     Place(Canvas,Quit,420,576,440,76);
-    Center(TEXT("MenuHint"),TEXT("Enter 开始   ·   M 地图   ·   Esc / ` 暂停"),16,710,42,FLinearColor(.43,.55,.6,1));
+    Center(TEXT("MenuHint"),TEXT("Enter to start   ·   M for map   ·   Esc / ` to pause"),16,710,42,FLinearColor(.43,.55,.6,1));
     Tree->ForEachWidget([BP](UWidget* W) { if(!BP->WidgetVariableNameToGuidMap.Contains(W->GetFName())) BP->WidgetVariableNameToGuidMap.Add(W->GetFName(),FGuid::NewGuid()); });
 }
 
@@ -109,8 +109,8 @@ static UWidgetBlueprint* MenuWidgetBlueprint()
     FGraph E{BP,Graph}; auto* Construct=E.Event(UUserWidget::StaticClass(),TEXT("Construct"),0,0);
     auto* IsStart=E.Get(TEXT("bStartMenu"),0,180); auto* Choose=E.Branch(260,0); Exec(Construct,Choose); Wire(IsStart,TEXT("bStartMenu"),Choose,TEXT("Condition"));
     const TCHAR* Names[]={TEXT("MenuTitle"),TEXT("MenuSubtitle"),TEXT("PrimaryButton_Label"),TEXT("MenuHint")};
-    const TCHAR* StartText[]={TEXT("RE01"),TEXT("探索这座房子"),TEXT("开始游戏"),TEXT("Enter 开始   ·   M 地图   ·   Esc / ` 暂停")};
-    const TCHAR* PauseText[]={TEXT("游戏暂停"),TEXT("准备好后继续探索"),TEXT("继续游戏"),TEXT("Esc / ` 继续   ·   Enter 继续")};
+    const TCHAR* StartText[]={TEXT("RE01"),TEXT("Explore the house."),TEXT("Start Game"),TEXT("Enter to start   ·   M for map   ·   Esc / ` to pause")};
+    const TCHAR* PauseText[]={TEXT("Paused"),TEXT("Resume when you're ready."),TEXT("Resume"),TEXT("Esc / ` or Enter to resume")};
     for(int Mode=0;Mode<2;++Mode)
     {
         UEdGraphPin* ExecPin=Pin(Choose,Mode==0?TEXT("then"):TEXT("else"));

@@ -155,8 +155,8 @@ def verify(world,p):
         hit=u.SystemLibrary.capsule_trace_single(world,u.Vector(x-160,y+dy,198),u.Vector(x+160,y+dy,198),
                 radius,92,u.TraceTypeQuery.TRACE_TYPE_QUERY1,False,[p],u.DrawDebugTrace.NONE,True)
         assert hit and barrier in hit.to_tuple(),dy
-    car,=[a for a in actors if a.get_class().get_name()=='BP_Parked4x4_C']
-    # The dressed level has the same parked car farther along the driveway.
+    car,=[a for a in actors if a.get_class().get_name()=='BP_CrownVictoriaPolice_C']
+    # The dressed level has the same police cruiser farther along the driveway.
     parked=u.Vector(*CAR)
     if level=='LVL_LevelBuild':parked.x=7640
     assert (car.get_actor_location()-parked).length()<.1

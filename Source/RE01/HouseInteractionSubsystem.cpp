@@ -1,5 +1,6 @@
 #include "HouseInteractionSubsystem.h"
 #include "CheckpointSession.h"
+#include "BatteryGraphics.h"
 #include "ItemAim.h"
 #include "Animation/BlendSpace.h"
 #include "Animation/AnimSingleNodeInstance.h"
@@ -271,6 +272,7 @@ void UHouseInteractionSubsystem::OnWorldBeginPlay(UWorld& World)
 
 void UHouseInteractionSubsystem::OnScreenRemoved(UWidget* Widget)
 {
+    if(Widget && Widget==OpeningMenu.Get())CloseOpeningShot();
     if(Widget==PasswordScreen.Get())
     {
         PasswordScreen.Reset();
@@ -298,6 +300,11 @@ void UHouseInteractionSubsystem::SetFocus(AActor* Target)
     };
     Mark(Highlighted.Get(),false);
     Mark(Target,true);
+    if(DeskWriter.IsValid() && (Highlighted==DeskWriter || Target==DeskWriter.Get()))
+    {
+        Mark(DeskLantern.Get(),Target==DeskWriter.Get());
+        Mark(DeskGlass.Get(),Target==DeskWriter.Get());
+    }
     Highlighted=Target;
     Effects->bEnabled=Target!=nullptr;
 }
@@ -699,6 +706,8 @@ void UHouseInteractionSubsystem::OnCheckpointConsumed(AActor* Trigger)
 
 void UHouseInteractionSubsystem::Tick(float DeltaTime)
 {
+    if(auto* Graphics=GetWorld()->GetGameInstance()->GetSubsystem<UBatteryGraphics>())
+        Graphics->Update(*GetWorld());
     if(auto* Screen=PasswordScreen.Get())
         UpdatePasswordFeedback(*Screen,&LastPasswordInput);
     auto* PC=GetWorld()->GetFirstPlayerController();
@@ -768,6 +777,11 @@ void UHouseInteractionSubsystem::Tick(float DeltaTime)
     }
     if(bPlaying && BalconyEnemy.IsValid())FollowHallway(*Player);
     AActor* Target=nullptr;
+    if(OpeningCamera.IsValid() && PC && PC->GetViewTarget()==OpeningCamera.Get())
+    {
+        UpdateOpeningShot(*PC);
+        return;
+    }
     if(bPlaying)
         for(const auto& Label:Prompts)
             if(Label.IsValid() && Label->IsVisible() && !Label->bHiddenInGame && !Label->GetOwner()->IsHidden())
@@ -780,6 +794,7 @@ void UHouseInteractionSubsystem::Tick(float DeltaTime)
 
 void UHouseInteractionSubsystem::Deinitialize()
 {
+    ReleaseDeskInput();
     SetViewportHint(ControlHint,false,nullptr);
     SetViewportHint(GateHint,false,nullptr);
     SetViewportHint(MapHint,false,nullptr);

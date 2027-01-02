@@ -11,6 +11,8 @@ class UMenuValidationLibrary : public UBlueprintFunctionLibrary
     GENERATED_BODY()
 public:
     UFUNCTION(BlueprintCallable, Category="Menu Tests")
+    static bool DispatchDeskInput(APlayerController* Controller, bool bEscape);
+    UFUNCTION(BlueprintCallable, Category="Menu Tests")
     static bool DispatchActorKey(AActor* Actor, FName KeyName);
     UFUNCTION(BlueprintCallable, Category="Menu Tests")
     static bool DispatchWidgetKey(UUserWidget* Widget, FName KeyName, bool bRepeat=false);

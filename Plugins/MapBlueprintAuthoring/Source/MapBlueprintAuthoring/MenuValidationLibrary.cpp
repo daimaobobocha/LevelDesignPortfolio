@@ -22,6 +22,21 @@
 #include "GameFramework/PlayerController.h"
 #include "GameFramework/PlayerInput.h"
 
+bool UMenuValidationLibrary::DispatchDeskInput(APlayerController* Controller,bool bEscape)
+{
+    if(!Controller || !Controller->GetWorld()->IsPlayInEditor())return false;
+    auto& Slate=FSlateApplication::Get();
+    if(bEscape)
+        return Slate.ProcessKeyDownEvent(FKeyEvent(EKeys::Escape,FModifierKeysState(),0,false,0,0));
+    auto* Client=Controller->GetWorld()->GetGameViewport();
+    auto View=Client?Client->GetGameViewportWidget():nullptr;
+    if(!View)return false;
+    const auto& Geo=View->GetCachedGeometry();
+    const FVector2D Pos=Geo.LocalToAbsolute(Geo.GetLocalSize()*.5);
+    const FPointerEvent Click(0,Pos,Pos,TSet<FKey>{EKeys::LeftMouseButton},EKeys::LeftMouseButton,0.f,FModifierKeysState());
+    return Slate.ProcessMouseButtonDownEvent(nullptr,Click);
+}
+
 bool UMenuValidationLibrary::SetPlayerKey(APlayerController* Controller,FName KeyName,bool bPressed)
 {
     return Controller && Controller->InputKey(FInputKeyParams(FKey(KeyName),bPressed?IE_Pressed:IE_Released,bPressed?1.0:0.0,false));

@@ -1,23 +1,23 @@
-"""UE editor: place the parked 4x4 after car_model.py. Supply -YardStage=<folder>."""
+"""UE editor: place the opening cruiser after crown_victoria.py. Supply -YardStage=<folder>."""
 from pathlib import Path
 import sys
 import unreal as u
 
 sys.dont_write_bytecode=True
 sys.path.insert(0,str(Path(__file__).resolve().parent))
-from road_layout import CAR, HEADLIGHT
+from road_layout import CAR
 
 assets=u.EditorAssetLibrary
 api=u.get_editor_subsystem(u.EditorActorSubsystem)
 tools=u.AssetToolsHelpers.get_asset_tools()
 folder='/Game/Props/Yard'
 levels=('LVL_LevelBuild','LVL_LevelBuild_Graybox')
-bpname='BP_Parked4x4'
+bpname='BP_CrownVictoriaPolice'
 args=u.SystemLibrary.get_command_line()
 
 
 def finish():
-    name='M_Parked4x4'
+    name='M_CrownVictoriaPolice'
     path=folder+'/'+name
     mat=assets.load_asset(path) if assets.does_asset_exist(path) else tools.create_asset(name,folder,u.Material,u.MaterialFactoryNew())
     edit=u.MaterialEditingLibrary
@@ -49,7 +49,7 @@ def finish():
 
 def import_car():
     stage=Path(args.split('-YardStage=')[1].split()[0])
-    name='SM_Parked4x4'
+    name='SM_CrownVictoriaPolice'
     config=u.FbxImportUI()
     config.automated_import_should_detect_type=False
     config.mesh_type_to_import=u.FBXImportType.FBXIT_STATIC_MESH
@@ -77,13 +77,13 @@ def import_car():
     return sm
 
 
-def aim(c,side):
-    x,y,z=HEADLIGHT
+def aim(c,side,origin):
+    x,y,z=(-265,65,73)
     offset=u.Vector(x,side*y,z)
     # Let the two beams overlap at the double gate and spill onto the porch.
     target=u.Vector(3420,-750,177) if side<0 else u.Vector(2300,150,306)
     c.set_editor_property('relative_location',offset)
-    c.set_editor_property('relative_rotation',u.MathLibrary.find_look_at_rotation(u.Vector(*CAR)+offset,target))
+    c.set_editor_property('relative_rotation',u.MathLibrary.find_look_at_rotation(origin+offset,target))
     c.set_editor_property('intensity_units',u.LightUnits.UNITLESS)
     c.set_use_inverse_squared_falloff(False)
     c.set_light_falloff_exponent(1.5)
@@ -127,10 +127,16 @@ def blueprint(sm):
     for side,name in [(-1,'GateBeam'),(1,'PorchBeam')]:
         c=component(name,u.SpotLightComponent)
         c.set_mobility(u.ComponentMobility.MOVABLE)
-        aim(c,side)
+        aim(c,side,u.Vector(*CAR))
     u.BlueprintEditorLibrary.compile_blueprint(bp)
     assert assets.save_loaded_asset(bp,False)
     return assets.load_blueprint_class(path)
+
+
+def parking_position(level):
+    pos=u.Vector(*CAR)
+    if level=='LVL_LevelBuild':pos.x=7640
+    return pos
 
 
 def install():
@@ -139,17 +145,27 @@ def install():
     for level in levels:
         w=u.EditorLoadingAndSavingUtils.load_map('/Game/'+level)
         assert w
-        existing=[a for a in api.get_all_level_actors() if a.get_class()==cls]
+        existing=[a for a in api.get_all_level_actors() if a.get_class().get_name() in ('BP_Parked4x4_C',bpname+'_C')]
         assert len(existing)<=1
-        if not existing:
-            a=api.spawn_actor_from_class(cls,u.Vector(*CAR))
-            a.set_actor_label('Driveway - Parked 4x4')
-            a.set_folder_path('Exterior/Road')
-            assert u.EditorLoadingAndSavingUtils.save_map(w,'/Game/'+level)
+        origin=existing[0].get_actor_location() if existing else parking_position(level)
+        assert (origin-parking_position(level)).length()<.1
+        if existing and existing[0].get_class()==cls:
+            a=existing[0]
+        else:
+            if existing:assert api.destroy_actor(existing[0])
+            a=api.spawn_actor_from_class(cls,origin)
+        a.set_actor_label('Road - Crown Victoria Police Interceptor')
+        a.set_folder_path('Exterior/Road')
+        for beam in a.get_components_by_class(u.SpotLightComponent):
+            aim(beam,-1 if 'Gate' in beam.get_name() else 1,origin)
+        assert u.EditorLoadingAndSavingUtils.save_map(w,'/Game/'+level)
     for level in levels:
         assert u.EditorLoadingAndSavingUtils.load_map('/Game/'+level)
         a,=[a for a in api.get_all_level_actors() if a.get_class()==cls]
-        assert (a.get_actor_location()-u.Vector(*CAR)).length()<.1
+        expected=parking_position(level)
+        assert (a.get_actor_location()-expected).length()<.1
+        assert a.get_component_by_class(u.StaticMeshComponent).static_mesh.get_name()=='SM_CrownVictoriaPolice'
+        assert not any(b.get_class().get_name()=='BP_Parked4x4_C' for b in api.get_all_level_actors())
         lights=a.get_components_by_class(u.SpotLightComponent)
         assert len(lights)==2
         for c in lights:

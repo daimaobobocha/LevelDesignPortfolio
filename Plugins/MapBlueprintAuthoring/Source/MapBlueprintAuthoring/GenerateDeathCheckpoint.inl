@@ -56,8 +56,8 @@ static int32 BuildDeathCheckpoint()
     GameMenuLayout(Widget);
     auto SetText=[&](const TCHAR* Name,const TCHAR* Label) { CastChecked<UTextBlock>(Widget->WidgetTree->FindWidget(Name))->SetText(FText::FromString(Label)); };
     SetText(TEXT("Eyebrow"),TEXT("CHECKPOINT 01 / START")); SetText(TEXT("MenuTitle"),TEXT("YOU DIED"));
-    SetText(TEXT("MenuSubtitle"),TEXT("返回起点，继续探索")); SetText(TEXT("PrimaryButton_Label"),TEXT("返回记录点"));
-    SetText(TEXT("MenuHint"),TEXT("Enter / R 返回记录点"));
+    SetText(TEXT("MenuSubtitle"),TEXT("Continue from the starting point.")); SetText(TEXT("PrimaryButton_Label"),TEXT("Retry from Checkpoint"));
+    SetText(TEXT("MenuHint"),TEXT("Enter or R to retry"));
     CastChecked<UBorder>(Widget->WidgetTree->FindWidget(TEXT("Backdrop")))->SetBrushColor(FLinearColor(.028,.008,.012,1));
     CastChecked<UBorder>(Widget->WidgetTree->FindWidget(TEXT("Accent")))->SetBrushColor(FLinearColor(.7,.08,.12,1));
     CastChecked<UButton>(Widget->WidgetTree->FindWidget(TEXT("PrimaryButton")))->SetBackgroundColor(FLinearColor(.35,.045,.06,1));

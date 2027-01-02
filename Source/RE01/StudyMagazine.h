@@ -18,6 +18,7 @@ class RE01_API AStudyMagazine : public AActor
     GENERATED_BODY()
 public:
     AStudyMagazine();
+    UTexture2D* GetExamplePage() const { return ExamplePage.Get(); }
     virtual void Tick(float DeltaSeconds) override;
     virtual void BeginPlay() override;
     virtual void EndPlay(const EEndPlayReason::Type Reason) override;

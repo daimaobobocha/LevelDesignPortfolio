@@ -2,6 +2,7 @@
 
 #include "CoreMinimal.h"
 #include "Subsystems/WorldSubsystem.h"
+#include "Components/SlateWrapperTypes.h"
 #include "HouseInteractionSubsystem.generated.h"
 
 class UBoxComponent;
@@ -17,6 +18,7 @@ class RE01_API UHouseInteractionSubsystem : public UTickableWorldSubsystem
     GENERATED_BODY()
 public:
     UHouseInteractionSubsystem();
+    void RecordMagazine() { bReadMagazine=true; }
     virtual void OnWorldBeginPlay(UWorld& World) override;
     virtual void Deinitialize() override;
     virtual void Tick(float DeltaTime) override;
@@ -32,9 +34,37 @@ protected:
 
 private:
     friend class UCheckpointSession;
+    friend class UReadingFiles;
+    bool bReadMagazine=false;
+    TMap<FName,FText> BirthdayMail;
+    UFUNCTION()
+    void RecordBirthdayMail();
     TWeakObjectPtr<AActor> Checkpoint;
     TWeakObjectPtr<AActor> StudyComputer;
     TWeakObjectPtr<class UUserWidget> PasswordScreen;
+    TWeakObjectPtr<UWidget> OpeningMenu;
+    TWeakObjectPtr<AActor> OpeningCamera;
+    friend class FWritingDeskInput;
+    TSharedPtr<class FWritingDeskInput> DeskInput;
+    TWeakObjectPtr<AActor> DeskWriter;
+    TWeakObjectPtr<AActor> DeskLantern,DeskGlass;
+    TWeakObjectPtr<class UMaterialInstanceDynamic> DeskPaper,DeskFlame;
+    TWeakObjectPtr<class UPointLightComponent> DeskLight;
+    float DeskZoom=0;
+    bool bInspectPaper=false;
+    int32 PaperRow=0;
+    double DeskStartTime=0;
+    float DeskIntensity=0;
+    bool bDeskFading=false;
+    double LastDeskTick=0;
+    bool DeskHit(APlayerController& PC,int32& Row) const;
+    void UpdateOpeningShot(APlayerController& PC);
+    void ReleaseDeskInput();
+    TOptional<bool> OpeningHUDVisible;
+    TMap<TWeakObjectPtr<UWidget>,ESlateVisibility> OpeningOverlays;
+    void HideOpeningOverlay(UWidget* Widget);
+    void ShowOpeningShot(UUserWidget& Menu);
+    void CloseOpeningShot();
     TOptional<FString> LastPasswordInput;
     void OnScreenRemoved(UWidget* Widget);
     bool bCheckpointReady=false;

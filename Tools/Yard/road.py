@@ -115,7 +115,7 @@ def check(w):
     # The outer side barriers occupy X=3420..3440 beyond the yard.
     samples.extend((x,y) for x in range(3470,4100+SETBACK,200) for y in (-5700,-700,150,5600)
                    if y!=BARRIER[1] or abs(x-BARRIER[0])>115)
-    parked=[a for a in api.get_all_level_actors() if a.get_class().get_name()=='BP_Parked4x4_C']
+    parked=[a for a in api.get_all_level_actors() if a.get_class().get_name()=='BP_CrownVictoriaPolice_C']
     for x,y in samples:
         hit=u.SystemLibrary.line_trace_single(w,u.Vector(x,y,350),u.Vector(x,y,75),u.TraceTypeQuery.TRACE_TYPE_QUERY1,False,parked,u.DrawDebugTrace.NONE,True)
         assert hit and abs(hit.to_tuple()[4].z-102)<.2,(x,y,hit)
