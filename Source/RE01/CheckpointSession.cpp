@@ -147,6 +147,7 @@ struct FHouseSnapshot
     TSet<FName> Remaining;
     TMap<FName,HouseCheckpoint::FProgress> Actors;
     bool bFlashlight = false;
+    bool bFlashlightSwitch = false;
     bool bAllowed = true;
     bool bHasClue = false;
     uint8 OutdoorVisits = 0;
@@ -197,6 +198,7 @@ void UCheckpointSession::Capture(UHouseInteractionSubsystem& House, const AActor
     if(auto* Light = Player->FindComponentByClass<UDarkAreaFlashlightComponent>())
     {
         State->bFlashlight = Light->HasCollectedFlashlight();
+        State->bFlashlightSwitch = Light->bSwitchOn;
         State->bAllowed = Light->bAllowFlashlight;
     }
     for(TActorIterator<AActor> It(World); It; ++It)
@@ -287,6 +289,7 @@ void UCheckpointSession::BeginHouse(UHouseInteractionSubsystem& House, APawn& Pl
     if(auto* Light = Player.FindComponentByClass<UDarkAreaFlashlightComponent>())
     {
         Light->bHasCollectedFlashlight = State.bFlashlight;
+        Light->bSwitchOn = State.bFlashlightSwitch;
         Light->SetFlashlightAllowed(State.bAllowed);
     }
     // Automatic checkpoints keep their original full-health respawn.
@@ -308,6 +311,8 @@ void UCheckpointSession::BeginHouse(UHouseInteractionSubsystem& House, APawn& Pl
     }
     House.bHallEncountered = State.bHallEncountered;
     House.bGateTried = State.bGateTried;
+    House.bHadFlashlight = State.bFlashlight;
+    House.WalkingTime = 2.;
 
     // The freshly loaded map opens its normal start menu in BeginPlay.
     if(Menu)

@@ -2,6 +2,7 @@
 
 #include "DarkAreaFlashlightSubsystem.h"
 #include "Components/BoxComponent.h"
+#include "GameFramework/PlayerController.h"
 #include "Components/SpotLightComponent.h"
 #include "Engine/World.h"
 #include "GameFramework/Character.h"
@@ -75,6 +76,13 @@ bool UDarkAreaFlashlightComponent::RequestFlashlightPickup(AActor* Pickup)
     return Character && Registry && Registry->RequestFlashlightPickup(*Character, *this, Pickup);
 }
 
+void UDarkAreaFlashlightComponent::ToggleFlashlight()
+{
+    if (!bHasCollectedFlashlight) return;
+    bSwitchOn = !bSwitchOn;
+    RefreshFlashlight();
+}
+
 void UDarkAreaFlashlightComponent::RefreshFlashlight()
 {
     UWorld* World = GetWorld();
@@ -90,17 +98,14 @@ void UDarkAreaFlashlightComponent::RefreshFlashlight()
     }
     ResolveSpotLight();
     Registry->UpdateFlashlightPickups(*Character, *this);
-    TSet<TWeakObjectPtr<UBoxComponent>> Boxes;
-    Registry->CollectOverlappingBoxes(*Character, Boxes);
-    const int32 PreviousCount = ActiveBoxCount;
+    if (bLogTransitions)
+    {
+        TSet<TWeakObjectPtr<UBoxComponent>> Boxes;
+        Registry->CollectOverlappingBoxes(*Character, Boxes);
+        ActiveBoxCount = Boxes.Num();
+    }
     const bool bPreviousOn = bIsFlashlightOn;
-    ActiveBoxCount = Boxes.Num();
-
-    // The geometry is freshly queried on EVERY evaluation, including expiry.
-    // Re-entering any box cancels the deadline, even on the expiry frame.
-    bIsFlashlightOn = State.Update(ActiveBoxCount > 0, bHasCollectedFlashlight && bAllowFlashlight && CanTurnOnFlashlight(),
-        World->GetTimeSeconds(), FMath::Max(0.0f, TurnOffDelay));
-    bPendingTurnOff = State.bWaitingToTurnOff;
+    bIsFlashlightOn = bHasCollectedFlashlight && bSwitchOn && bAllowFlashlight && CanTurnOnFlashlight();
 
     if (USpotLightComponent* Light = SpotLight.Get())
     {
@@ -109,23 +114,28 @@ void UDarkAreaFlashlightComponent::RefreshFlashlight()
         Light->SetVisibility(bIsFlashlightOn, false);
         Light->SetHiddenInGame(!bIsFlashlightOn, false);
     }
-    if (bLogTransitions && (PreviousCount != ActiveBoxCount || bPreviousOn != bIsFlashlightOn))
+    if (bLogTransitions && bPreviousOn != bIsFlashlightOn)
     {
-        UE_LOG(LogDarkAreaFlashlight, Display, TEXT("%s Boxes=%d Light=%s PendingOff=%s Time=%.3f"),
-            *Character->GetName(), ActiveBoxCount, bIsFlashlightOn ? TEXT("ON") : TEXT("OFF"),
-            bPendingTurnOff ? TEXT("YES") : TEXT("NO"), World->GetTimeSeconds());
+        UE_LOG(LogDarkAreaFlashlight, Display, TEXT("%s Light=%s"), *Character->GetName(), bIsFlashlightOn ? TEXT("ON") : TEXT("OFF"));
     }
 }
 
 void UDarkAreaFlashlightComponent::TickComponent(float DeltaTime, ELevelTick TickType, FActorComponentTickFunction* ThisTickFunction)
 {
     Super::TickComponent(DeltaTime, TickType, ThisTickFunction);
+    const auto* PC = GetWorld()->GetFirstPlayerController();
+    if (bHasCollectedFlashlight && PC && PC->GetPawn()==GetOwner() && PC->GetViewTarget()==GetOwner()
+        && !PC->IsPaused() && PC->WasInputKeyJustPressed(EKeys::Q))
+    {
+        ToggleFlashlight();
+        return;
+    }
     RefreshFlashlight();
 }
 
 void UDarkAreaFlashlightComponent::EndPlay(const EEndPlayReason::Type EndPlayReason)
 {
-    State = FDarkAreaLightState();
+    bSwitchOn = false;
     SpotLight.Reset();
     Super::EndPlay(EndPlayReason);
 }

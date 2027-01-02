@@ -417,6 +417,7 @@ static UClass* ItemAimClass()
 #include "GenerateFlashlightPickup.inl"
 #include "GenerateKeyVisual.inl"
 #include "GenerateGameMenus.inl"
+#include "PasswordSubmit.inl"
 #include "GenerateCodeSafe.inl"
 #include "GenerateStudyWhiteboard.inl"
 #include "GenerateMobileWhiteboard.inl"
@@ -450,6 +451,15 @@ static UClass* ItemAimClass()
 int32 GenerateInteractionKey() { return MapAuthoring::BuildInteractionKey(); }
 int32 GenerateFusePower() { return MapAuthoring::BuildFusePower(); }
 int32 GenerateStudyLogin() { return MapAuthoring::BuildStudyLogin(); }
+int32 UpdatePasswordWidgets()
+{
+    using namespace MapAuthoring;
+    auto* Login=LoadObject<UWidgetBlueprint>(nullptr,TEXT("/Game/Props/StudyPC/WBP_StudyLogin.WBP_StudyLogin"));
+    auto* Safe=LoadObject<UWidgetBlueprint>(nullptr,TEXT("/Game/UI/CodeSafe/WBP_CodeSafe.WBP_CodeSafe"));
+    if(!Login || !Safe || !BindEnterFeedback(Login,true) || !BindEnterFeedback(Safe,false))return 1;
+    StudyLoginLayout(Login);
+    return Compile(Login) && Save(Login) && Save(Safe) ? 0 : 2;
+}
 int32 GenerateStudyPower() { return MapAuthoring::BuildStudyPower(); }
 int32 GenerateStudyComputerInteraction() { return MapAuthoring::BuildStudyComputerInteraction(); }
 
@@ -536,6 +546,11 @@ int32 UpdateItemAim()
 int32 GenerateDoorHandleReveal() { return MapAuthoring::BuildDoorHandleReveal(); }
 int32 GenerateKeyNames() { return MapAuthoring::BuildKeyNames(); }
 int32 GenerateMapKnowledge() { return MapAuthoring::BuildMapKnowledge(); }
+int32 GuardMapDoors()
+{
+    auto* Doors=LoadObject<UBlueprint>(nullptr,TEXT("/Game/UI/Map/BP_MapDoorSide.BP_MapDoorSide"));
+    return Doors && MapAuthoring::GuardDoorKnowledge(Doors) && MapAuthoring::Compile(Doors) && MapAuthoring::Save(Doors) ? 0 : 1;
+}
 int32 GenerateKeyInteraction() { return MapAuthoring::GenerateKeyInteraction(); }
 int32 GenerateFlashlightPickup() { return MapAuthoring::GenerateFlashlightPickup(); }
 int32 GenerateKeyVisual() { return MapAuthoring::GenerateKeyVisual(); }

@@ -2,7 +2,6 @@
 
 #include "CoreMinimal.h"
 #include "Components/ActorComponent.h"
-#include "DarkAreaLightState.h"
 #include "DarkAreaFlashlightComponent.generated.h"
 
 class USpotLightComponent;
@@ -15,9 +14,6 @@ class RE01_API UDarkAreaFlashlightComponent : public UActorComponent
 
 public:
     UDarkAreaFlashlightComponent();
-
-    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Dark Area Flashlight", meta=(ClampMin="0.0", Units="s"))
-    float TurnOffDelay = 0.15f;
 
     /** Extra permission condition. Changing this to false immediately suppresses the light. */
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Dark Area Flashlight")
@@ -37,6 +33,9 @@ public:
 
     UFUNCTION(BlueprintCallable, Category="Dark Area Flashlight")
     void RefreshFlashlight();
+
+    UFUNCTION(BlueprintCallable, Category="Dark Area Flashlight")
+    void ToggleFlashlight();
 
     UFUNCTION(BlueprintPure, Category="Dark Area Flashlight|Pickup")
     bool HasCollectedFlashlight() const { return bHasCollectedFlashlight; }
@@ -72,6 +71,6 @@ private:
 
     void ResolveSpotLight();
     TWeakObjectPtr<USpotLightComponent> SpotLight;
-    FDarkAreaLightState State;
+    bool bSwitchOn = false;
     bool bReportedMissingLight = false;
 };

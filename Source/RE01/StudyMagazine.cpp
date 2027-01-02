@@ -24,6 +24,9 @@ AStudyMagazine::AStudyMagazine()
     PrimaryActorTick.TickGroup = TG_PostUpdateWork;
     InputPriority = 500;
     SetRootComponent(CreateDefaultSubobject<USceneComponent>(TEXT("Base")));
+    static ConstructorHelpers::FObjectFinder<UTexture2D> Examples(
+        TEXT("/Game/Props/EndgameMagazine/T_EndgamePage16.T_EndgamePage16"));
+    ExamplePage = Examples.Object;
     static ConstructorHelpers::FObjectFinder<UStaticMesh> Cube(TEXT("/Engine/BasicShapes/Cube.Cube"));
     static ConstructorHelpers::FObjectFinder<UStaticMesh> Plane(TEXT("/Engine/BasicShapes/Plane.Plane"));
     auto* Pages = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("Paper"));
@@ -70,6 +73,35 @@ void AStudyMagazine::BeginPlay()
     ReaderInput->bBlockInput = true;
     for (FKey Key : {EKeys::E, EKeys::Escape})
         ReaderInput->BindKey(Key,IE_Pressed,this,&AStudyMagazine::Close).bExecuteWhenPaused = true;
+    for (FKey Key : {EKeys::Left, EKeys::A, EKeys::MouseScrollUp})
+        ReaderInput->BindKey(Key,IE_Pressed,this,&AStudyMagazine::PreviousPage).bExecuteWhenPaused = true;
+    for (FKey Key : {EKeys::Right, EKeys::D, EKeys::MouseScrollDown})
+        ReaderInput->BindKey(Key,IE_Pressed,this,&AStudyMagazine::NextPage).bExecuteWhenPaused = true;
+}
+
+void AStudyMagazine::ShowSpread(UTexture2D* Texture, const TCHAR* Hint)
+{
+    if (!Texture || !PageImage || !PageHint) return;
+    if (PageBrush && PageBrush->GetResourceObject()==Texture) return;
+    TSharedPtr<FSlateBrush> Brush=MakeShared<FSlateBrush>();
+    Brush->SetResourceObject(Texture);
+    Brush->ImageSize=FVector2D(Texture->GetSizeX(),Texture->GetSizeY());
+    Brush->DrawAs=ESlateBrushDrawType::Image;
+    PageImage->SetImage(Brush.Get());
+    PageBrush=Brush;
+    PageHint->SetText(FText::FromString(Hint));
+}
+
+void AStudyMagazine::PreviousPage()
+{
+    ShowSpread(RulesPage, ExamplePage
+        ? TEXT("D  /  Right    Next page       |       E  /  Esc    Close")
+        : TEXT("E  /  Esc    Close"));
+}
+
+void AStudyMagazine::NextPage()
+{
+    ShowSpread(ExamplePage, TEXT("A  /  Left    Previous page       |       E  /  Esc    Close"));
 }
 
 bool AStudyMagazine::CanRead(APlayerController* PC) const
@@ -104,6 +136,8 @@ void AStudyMagazine::RemoveOverlay()
     if (Overlay && GetWorld()->GetGameViewport())
         GetWorld()->GetGameViewport()->RemoveViewportWidgetContent(Overlay.ToSharedRef());
     Overlay.Reset();
+    PageImage.Reset();
+    PageHint.Reset();
     PageBrush.Reset();
 }
 
@@ -130,19 +164,16 @@ void AStudyMagazine::Read()
     SetFocus(false);
     bReading=true;
     PC->PushInputComponent(ReaderInput);
-    PageBrush=MakeShared<FSlateBrush>();
-    PageBrush->SetResourceObject(RulesPage);
-    PageBrush->ImageSize=FVector2D(1024,1536);
-    PageBrush->DrawAs=ESlateBrushDrawType::Image;
     Overlay=SNew(SOverlay).Visibility(EVisibility::HitTestInvisible)
         +SOverlay::Slot()
         [SNew(SBorder).BorderImage(FCoreStyle::Get().GetBrush("WhiteBrush"))
             .BorderBackgroundColor(FLinearColor(.006,.005,.004,.97)).Padding(FMargin(6,6,6,36))
             [SNew(SScaleBox).Stretch(EStretch::ScaleToFit)
-                [SNew(SImage).Image(PageBrush.Get())]]]
+                [SAssignNew(PageImage,SImage)]]]
         +SOverlay::Slot().HAlign(HAlign_Center).VAlign(VAlign_Bottom).Padding(0,0,0,7)
-        [SNew(STextBlock).Text(FText::FromString(TEXT("E  /  Esc    Close")))
+        [SAssignNew(PageHint,STextBlock)
             .Font(FCoreStyle::GetDefaultFontStyle("Bold",13)).ColorAndOpacity(FLinearColor::White)];
+    PreviousPage();
     GetWorld()->GetGameViewport()->AddViewportWidgetContent(Overlay.ToSharedRef(),1000);
 }
 

@@ -257,7 +257,9 @@ static int32 GenerateExploration()
     Index=0;
     for(auto& Entry:Layout->GetArrayField(TEXT("doors")))
     {
-        auto D=Entry->AsObject(); AActor* Door=Existing.FindRef(D->GetStringField(TEXT("name"))); check(Door);
+        auto D=Entry->AsObject(); AActor* Door=Existing.FindRef(D->GetStringField(TEXT("name")));
+        // Keep the widget indices stable when an old doorway becomes an open passage.
+        if(!Door) { Index += D->GetArrayField(TEXT("sides")).Num(); continue; }
         for(auto& Side:D->GetArrayField(TEXT("sides")))
         {
             auto S=Side->AsObject(); int Room=S->GetIntegerField(TEXT("room"));

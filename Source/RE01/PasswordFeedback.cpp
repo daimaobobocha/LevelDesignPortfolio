@@ -13,8 +13,12 @@ void UpdatePasswordFeedback(UUserWidget& Screen, TOptional<FString>* Previous)
     const auto* Auth = bStudy ? FindFProperty<FBoolProperty>(Screen.GetClass(), TEXT("bAuthenticated")) : nullptr;
     const bool bDesktop = Auth && Auth->GetPropertyValue_InContainer(&Screen);
     // A login can succeed without changing the last four characters.
-    const FString Typed = bDesktop ? TEXT("Desktop") : Input->GetPropertyValue_InContainer(&Screen);
-    if (Previous && Previous->IsSet() && Previous->GetValue().Equals(Typed, ESearchCase::CaseSensitive))
+    auto* Attempt = FindFProperty<FStrProperty>(Screen.GetClass(), TEXT("EnterAttempt"));
+    const FString Submitted = Attempt ? Attempt->GetPropertyValue_InContainer(&Screen) : FString();
+    const bool bReveal = !Submitted.IsEmpty() && !bDesktop;
+    const FString Typed = bDesktop ? TEXT("Desktop") : bReveal ? Submitted : Input->GetPropertyValue_InContainer(&Screen);
+    const FString State = (bReveal ? TEXT("result:") : TEXT("input:")) + Typed;
+    if (Previous && Previous->IsSet() && Previous->GetValue().Equals(State, ESearchCase::CaseSensitive))
         return;
 
     UObject* Owner = &Screen;
@@ -39,7 +43,7 @@ void UpdatePasswordFeedback(UUserWidget& Screen, TOptional<FString>* Previous)
     Display->SetRenderOpacity(0.f);
     const FLinearColor Correct = bStudy ? FLinearColor(.005f,.28f,.065f) : FLinearColor(.11f,1.f,.38f);
     const FLinearColor Wrong = bStudy ? FLinearColor(.69f,.01f,.025f) : FLinearColor(1.f,.09f,.08f);
-    const FLinearColor Empty = bStudy ? FLinearColor(.2f,.24f,.3f) : FLinearColor(.32f,.4f,.43f);
+    const FLinearColor Neutral = bStudy ? FLinearColor::Black : FLinearColor::White;
     constexpr float CellWidth = 48.f;
     const float Start = bStudy ? 0.f : (Layout->GetSize().X - Count * CellWidth) * .5f;
     for (int32 Index = 0; Index < Count; ++Index)
@@ -60,9 +64,9 @@ void UpdatePasswordFeedback(UUserWidget& Screen, TOptional<FString>* Previous)
         Cell->SetVisibility(bDesktop ? ESlateVisibility::Collapsed : ESlateVisibility::HitTestInvisible);
         if (bDesktop) continue;
         const bool bFilled = Typed.IsValidIndex(Index);
-        const bool bMatch = bFilled && FChar::ToUpper(Typed[Index]) == FChar::ToUpper(Expected[Index]);
+        const bool bMatch = bReveal && bFilled && FChar::ToUpper(Typed[Index]) == FChar::ToUpper(Expected[Index]);
         Cell->SetText(FText::FromString(bFilled ? Typed.Mid(Index,1) : TEXT("—")));
-        Cell->SetColorAndOpacity(FSlateColor(!bFilled ? Empty : bMatch ? Correct : Wrong));
+        Cell->SetColorAndOpacity(FSlateColor(!bReveal || !bFilled ? Neutral : bMatch ? Correct : Wrong));
     }
-    if (Previous) *Previous = Typed;
+    if (Previous) *Previous = State;
 }

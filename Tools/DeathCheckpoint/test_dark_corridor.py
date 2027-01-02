@@ -43,6 +43,7 @@ def tick(dt):
             actors=unreal.GameplayStatics.get_all_actors_of_class(world,unreal.Actor)
             next(a for a in actors if a.get_class().get_name()=='BP_MenuInput_C').get_editor_property('MenuWidget').call_method('ResumeGame')
             state['control']=player.get_component_by_class(unreal.DarkAreaFlashlightComponent)
+            state['control'].set_editor_property('log_transitions',True)
             state['light']=player.get_component_by_class(unreal.SpotLightComponent)
             state['movement']=player.get_component_by_class(unreal.CharacterMovementComponent)
             state['movement'].disable_movement()
@@ -60,7 +61,7 @@ def tick(dt):
             check('Pickup remains required',not state['control'].get_editor_property('has_collected_flashlight') and not lit())
             capture(player,'before_pickup')
             pickup=state['pickup'].get_actor_location()
-            player.set_actor_location(unreal.Vector(pickup.x,pickup.y+(-100 if gray else 105),298.15),False,True);later(12)
+            player.set_actor_location(unreal.Vector(pickup.x+(0 if gray else 65),pickup.y+(-100 if gray else 95),298.15),False,True);later(12)
         elif s==12:
             pc=unreal.GameplayStatics.get_player_controller(world,0)
             camera=unreal.GameplayStatics.get_player_camera_manager(world,0).get_camera_location()
@@ -71,6 +72,8 @@ def tick(dt):
             unreal.MenuValidationLibrary.set_player_key(unreal.GameplayStatics.get_player_controller(world,0),'E',False);later(3,.4)
         elif s==3:
             check('Actual tabletop E interaction unlocks flashlight',state['control'].get_editor_property('has_collected_flashlight'))
+            check('Pickup leaves switch off',not lit())
+            state['control'].toggle_flashlight()
             player.set_actor_location(unreal.Vector(60,-180,600),False,True)
             state['movement'].set_movement_mode(unreal.MovementMode.MOVE_WALKING)
             later(4)
@@ -116,11 +119,11 @@ def tick(dt):
             # Newly covered XY should not activate the downstairs floor.
             player.set_actor_location(unreal.Vector(200,-430,196),False,True)
             state['control'].refresh_flashlight()
-            check('Exit starts existing grace period',lit() and state['control'].get_editor_property('pending_turn_off'))
+            check('Exit preserves switch',lit() and not state['control'].get_editor_property('pending_turn_off'))
             later(9)
         elif s==9:
-            check('Downstairs outside still switches off',not lit() and state['control'].get_editor_property('active_box_count')==0)
-            capture(player,'outside_off')
+            check('Downstairs outside stays on',lit() and state['control'].get_editor_property('active_box_count')==0)
+            capture(player,'outside_on')
             player.set_actor_location(unreal.Vector(510,200,600),False,True);later(10)
         elif s==10:
             check('Main staircase gallery now covered',lit() and state['control'].get_editor_property('active_box_count')>0)

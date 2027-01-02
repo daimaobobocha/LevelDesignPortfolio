@@ -50,8 +50,8 @@ static int32 GenerateFlashlightPickup()
     for(UEdGraph* G:BP->FunctionGraphs) if(G->GetName()==TEXT("RefreshKeyPrompt")) return 0;
     auto* Rubber=FlashlightMaterial(TEXT("M_FlashlightGrip"),FLinearColor(.018,.023,.028),.12,.78);
     auto* Steel=FlashlightMaterial(TEXT("M_FlashlightMetal"),FLinearColor(.19,.23,.25),.82,.28);
-    auto* Lens=FlashlightMaterial(TEXT("M_FlashlightLens"),FLinearColor(7,6.5,5.1),0,0,true);
-    auto* BeamMat=FlashlightMaterial(TEXT("M_FlashlightBeam"),FLinearColor(.8,.84,1),0,0,true,true);
+    auto* Lens=FlashlightMaterial(TEXT("M_FlashlightLens"),FLinearColor(7,4.088f,0),0,0,true);
+    auto* BeamMat=FlashlightMaterial(TEXT("M_FlashlightBeam"),FLinearColor(.1f,.0584f,0),0,0,true,true);
     TArray<FVector2f> P={{-16,0.01f},{-16,2.25f},{-15.5f,2.6f},{-13.5f,2.6f},{-13.2f,2.2f}};
     TArray<int32> Slots={1,1,1,0};
     auto Add=[&](float X,float R,int Slot){P.Add(FVector2f(X,R));Slots.Add(Slot);};
@@ -69,7 +69,7 @@ static int32 GenerateFlashlightPickup()
     auto* Beam=CastChecked<UStaticMeshComponent>(BeamNode->ComponentTemplate);Beam->SetStaticMesh(Cone);Beam->SetCollisionEnabled(ECollisionEnabled::NoCollision);Beam->SetCastShadow(false);
     auto* LightNode=BP->SimpleConstructionScript->CreateNode(USpotLightComponent::StaticClass(),TEXT("PickupSpotLight"));Root->AddChildNode(LightNode);
     auto* Light=CastChecked<USpotLightComponent>(LightNode->ComponentTemplate);Light->SetRelativeLocation(FVector(11,0,0));Light->SetMobility(EComponentMobility::Movable);
-    Light->SetIntensity(1800);Light->SetLightColor(FLinearColor(1,.94,.8));Light->SetAttenuationRadius(500);Light->SetInnerConeAngle(9);Light->SetOuterConeAngle(17);Light->SetCastShadows(true);
+    Light->SetIntensity(10111.23f);Light->SetLightColor(FLinearColor::FromSRGBColor(FColor(255,201,0)));Light->SetAttenuationRadius(1000);Light->SetOuterConeAngle(39.576f);Light->SetInnerConeAngle(21.224f);Light->SetCastShadows(true);
     auto* ButtonNode=BP->SimpleConstructionScript->CreateNode(UStaticMeshComponent::StaticClass(),TEXT("PowerButton"));Root->AddChildNode(ButtonNode);
     auto* Button=CastChecked<UStaticMeshComponent>(ButtonNode->ComponentTemplate);Button->SetStaticMesh(LoadObject<UStaticMesh>(nullptr,TEXT("/Engine/BasicShapes/Cylinder.Cylinder")));Button->SetRelativeLocation(FVector(-1,0,2.35));Button->SetRelativeScale3D(FVector(.018,.018,.006));Button->SetMaterial(0,Steel);Button->SetCollisionEnabled(ECollisionEnabled::NoCollision);
     auto* TextNode=BP->SimpleConstructionScript->CreateNode(UTextRenderComponent::StaticClass(),TEXT("KeyPromptText"));Root->AddChildNode(TextNode);

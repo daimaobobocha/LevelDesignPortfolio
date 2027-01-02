@@ -32,6 +32,8 @@ FStudyScreenState::FStudyScreenState(UUserWidget& Screen)
 {
     if (auto* Input = FindFProperty<FStrProperty>(Screen.GetClass(), TEXT("MoveInput")))
         Move = Input->GetPropertyValue_InContainer(&Screen);
+    if(auto* Attempt=FindFProperty<FStrProperty>(Screen.GetClass(),TEXT("EnterAttempt")))
+        EnterAttempt=Attempt->GetPropertyValue_InContainer(&Screen);
     if (auto* Auth = FindFProperty<FBoolProperty>(Screen.GetClass(), TEXT("bAuthenticated")))
         bAuthenticated = Auth->GetPropertyValue_InContainer(&Screen);
 
@@ -53,6 +55,8 @@ void FStudyScreenState::Apply(UUserWidget& Screen) const
 {
     if (auto* Input = FindFProperty<FStrProperty>(Screen.GetClass(), TEXT("MoveInput")))
         Input->SetPropertyValue_InContainer(&Screen, Move);
+    if(auto* Attempt=FindFProperty<FStrProperty>(Screen.GetClass(),TEXT("EnterAttempt")))
+        Attempt->SetPropertyValue_InContainer(&Screen,EnterAttempt);
     if (auto* Auth = FindFProperty<FBoolProperty>(Screen.GetClass(), TEXT("bAuthenticated")))
         Auth->SetPropertyValue_InContainer(&Screen, bAuthenticated);
     for (const auto& Pair : Visibility)

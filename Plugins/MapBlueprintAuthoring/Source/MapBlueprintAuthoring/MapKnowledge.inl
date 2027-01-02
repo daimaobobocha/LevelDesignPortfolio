@@ -1,4 +1,47 @@
 // Editor authoring only; generated behavior uses stock Blueprint nodes.
+// Gate execution before either pure ActorHasTag node can evaluate. A marker may
+// already have been visible when its door was removed.
+static bool GuardDoorKnowledge(UBlueprint* Doors)
+{
+    for (UEdGraph* Graph : Doors->FunctionGraphs)
+    {
+        if (Graph->GetFName() != TEXT("RefreshKnowledge")) continue;
+        FGraph B{Doors,Graph};
+        auto* Entry = B.Entry();
+        auto* Start = Pin(Entry,TEXT("then"));
+        if (Start->LinkedTo.Num() != 1) return false;
+        auto* Next = Start->LinkedTo[0];
+        const FString Comment = TEXT("Skip removed doors");
+        if (Next->GetOwningNode()->NodeComment == Comment) return true;
+        if (!Next->GetOwningNode()->IsA<UK2Node_VariableSet>()) return false;
+
+        const int X = Entry->NodePosX - 340, Y = Entry->NodePosY;
+        Entry->NodePosX = X - 540;
+        auto* Door = B.Get(TEXT("DoorActor"),X-540,Y+180);
+        auto* Valid = B.Call(UKismetSystemLibrary::StaticClass(),TEXT("IsValid"),X-320,Y+180);
+        Wire(Door,TEXT("DoorActor"),Valid,TEXT("Object"));
+        auto* Gate = B.Branch(X,Y);
+        Gate->NodeComment = Comment;
+        Start->BreakAllPinLinks();
+        Exec(Entry,Gate);
+        Wire(Valid,TEXT("ReturnValue"),Gate,TEXT("Condition"));
+        Link(Pin(Gate,TEXT("then")),Next);
+        auto* Out = Pin(Gate,TEXT("else"));
+        int Offset = 0;
+        for (const TCHAR* Field : {TEXT("bMapVisible"), TEXT("bKnown"), TEXT("bOpenedForMap")})
+        {
+            auto* Reset = B.Set(Field,X+280+Offset,Y-240);
+            Link(Out,Pin(Reset,TEXT("execute")));
+            Value(Reset,Field,TEXT("false"));
+            Out = Pin(Reset,TEXT("then"));
+            Offset += 280;
+        }
+        FBlueprintEditorUtils::MarkBlueprintAsStructurallyModified(Doors);
+        return !bFailed;
+    }
+    return false;
+}
+
 static int32 BuildMapKnowledge()
 {
     for(const TCHAR* Name:{TEXT("BP_Door"),TEXT("BP_Door1"),TEXT("BP_Door2"),TEXT("BP_Door_OneSide"),TEXT("BP_Door_WithKey")})
@@ -76,7 +119,7 @@ static int32 BuildMapKnowledge()
     auto* And=B.Call(UKismetMathLibrary::StaticClass(),TEXT("BooleanAND"),2000,300);Link(Seen,Pin(And,TEXT("A")));Wire(Eq,TEXT("ReturnValue"),And,TEXT("B"));
     auto* Gate=B.Branch(2000,0);Wire(Loop,TEXT("LoopBody"),Gate,TEXT("execute"));Wire(And,TEXT("ReturnValue"),Gate,TEXT("Condition"));
     auto* Visible=B.Set(TEXT("bMapVisible"),2250,0);Wire(Gate,TEXT("then"),Visible,TEXT("execute"));Value(Visible,TEXT("bMapVisible"),TEXT("true"));
-    if(!Compile(Doors)||!Save(Doors))return 2;
+    if(!GuardDoorKnowledge(Doors)||!Compile(Doors)||!Save(Doors))return 2;
     auto* W=LoadObject<UWidgetBlueprint>(nullptr,TEXT("/Game/UI/Map/WBP_FullMap.WBP_FullMap"));check(W);
     TArray<FString> Panels,Markers;
     FString Json;FFileHelper::LoadFileToString(Json,*(FPaths::ProjectDir()/TEXT("Tools/MapAuthoring/Generated/Exploration/exploration_layout.json")));
@@ -96,7 +139,9 @@ static int32 BuildMapKnowledge()
         {
             auto Side=S->AsObject();const auto& Size=Side->GetArrayField(TEXT("size"));
             FString TagName=TEXT("MapTried");TagName+=Side->GetIntegerField(TEXT("sign"))>0?TEXT("Positive"):TEXT("Negative");TagName+=Size[0]->AsNumber()<Size[1]->AsNumber()?TEXT("X"):TEXT("Y");
-            auto* Actor=Actors.FindRef(*FString::Printf(TEXT("MapDoorSide_%02d"),Index++));check(Actor);Actor->Modify();
+            auto* Actor=Actors.FindRef(*FString::Printf(TEXT("MapDoorSide_%02d"),Index++));
+            if(!Actor && !Actors.Contains(FName(*E->AsObject()->GetStringField(TEXT("name"))))) continue;
+            check(Actor);Actor->Modify();
             FindFProperty<FNameProperty>(Actor->GetClass(),TEXT("AttemptTag"))->SetPropertyValue_InContainer(Actor,*TagName);
             BoolProperty(Actor,TEXT("bOneUseEntrance"),E->AsObject()->GetStringField(TEXT("name"))==TEXT("BP_Door2_C_1"));
         }

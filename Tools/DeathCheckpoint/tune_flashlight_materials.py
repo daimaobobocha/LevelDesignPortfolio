@@ -1,7 +1,7 @@
 import unreal,json
 from pathlib import Path
 root=Path(unreal.Paths.convert_relative_path_to_full(unreal.Paths.project_dir()))
-for name,color in [('M_FlashlightGrip',(.008,.011,.014)),('M_FlashlightMetal',(.055,.065,.075)),('M_FlashlightBeam',(.075,.085,.1))]:
+for name,color in [('M_FlashlightGrip',(.008,.011,.014)),('M_FlashlightMetal',(.055,.065,.075)),('M_FlashlightBeam',(.1,.0584,0))]:
     material=unreal.load_asset('/Game/Gameplay/Flashlight/'+name)
     node=unreal.MaterialEditingLibrary.get_material_property_input_node(material,unreal.MaterialProperty.MP_EMISSIVE_COLOR)
     if not node:node=unreal.MaterialEditingLibrary.create_material_expression(material,unreal.MaterialExpressionConstant3Vector)

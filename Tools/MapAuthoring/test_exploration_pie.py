@@ -62,7 +62,11 @@ def tick(dt):
                          input=unreal.GameplayStatics.get_all_actors_of_class(world,input_class)[0])
             result['loaded_room_ids']=sorted(state['rooms'])
             check('21 room regions loaded',len(state['rooms'])==21)
-            check('50 door-side markers loaded',len(state['sides'])==50)
+            # The former 204/210 door is an open passage. Later indices still
+            # address their original widgets in WBP_FullMap.
+            indices=sorted(s.get_editor_property('DisplayIndex') for s in state['sides'])
+            check('Only active door slots loaded',indices==[i for i in range(50) if i not in (5,6)])
+            check('All door references valid',all(unreal.SystemLibrary.is_valid(s.get_editor_property('DoorActor')) for s in state['sides']))
             check('Fresh game has no explored rooms',not known())
             w=show()
             check('Map still pauses game',unreal.GameplayStatics.is_game_paused(world))

@@ -29,16 +29,16 @@ void UDarkAreaFlashlightSubsystem::OnWorldBeginPlay(UWorld& InWorld)
     {
         UE_LOG(LogDarkAreaRegistry, Warning, TEXT("BP_FlashLight could not be loaded. Flashlight remains locked until a valid pickup is collected."));
     }
-    if (!ShooterClass || !DarkAreaClass)
+    if (!ShooterClass)
     {
-        UE_LOG(LogDarkAreaRegistry, Error, TEXT("Automatic flashlight: required existing Blueprint class could not be loaded."));
+        UE_LOG(LogDarkAreaRegistry, Error, TEXT("Flashlight: BP_ShooterCharacter could not be loaded."));
         return;
     }
 
     // Register ALL areas before a component's BeginPlay can query them.
     for (TActorIterator<AActor> It(&InWorld); It; ++It)
     {
-        if (It->IsA(DarkAreaClass))
+        if (DarkAreaClass && It->IsA(DarkAreaClass))
         {
             DarkAreas.Add(*It);
         }
@@ -53,7 +53,7 @@ void UDarkAreaFlashlightSubsystem::OnWorldBeginPlay(UWorld& InWorld)
     }
     ActorSpawnedHandle = InWorld.AddOnActorSpawnedHandler(FOnActorSpawned::FDelegate::CreateUObject(this, &ThisClass::OnActorSpawned));
     LevelAddedHandle = FWorldDelegates::LevelAddedToWorld.AddUObject(this, &ThisClass::OnLevelAdded);
-    UE_LOG(LogDarkAreaRegistry, Display, TEXT("Automatic flashlight ready; %d existing dark-area actors registered."), DarkAreas.Num());
+    UE_LOG(LogDarkAreaRegistry, Display, TEXT("Manual flashlight ready; %d dark areas registered for diagnostics."), DarkAreas.Num());
 }
 
 void UDarkAreaFlashlightSubsystem::RegisterActor(AActor* Actor)
@@ -75,7 +75,7 @@ void UDarkAreaFlashlightSubsystem::RegisterActor(AActor* Actor)
         auto* Controller = NewObject<UDarkAreaFlashlightComponent>(Actor, TEXT("AutomaticDarkAreaFlashlight"), RF_Transient);
         Actor->AddInstanceComponent(Controller);
         Controller->RegisterComponent();
-        UE_LOG(LogDarkAreaRegistry, Display, TEXT("Attached automatic flashlight to %s; existing Blueprint parent unchanged."), *Actor->GetName());
+        UE_LOG(LogDarkAreaRegistry, Display, TEXT("Attached manual flashlight to %s; existing Blueprint parent unchanged."), *Actor->GetName());
     }
 }
 
@@ -204,7 +204,7 @@ void UDarkAreaFlashlightSubsystem::UpdateFlashlightPickups(const ACharacter& Cha
             if (Pickup->Destroy())
             {
                 Controller.bHasCollectedFlashlight = true;
-                UE_LOG(LogDarkAreaRegistry, Display, TEXT("%s collected flashlight; automatic dark-area lighting unlocked."), *Character.GetName());
+                UE_LOG(LogDarkAreaRegistry, Display, TEXT("%s collected flashlight; manual switch available."), *Character.GetName());
             }
         }
     }

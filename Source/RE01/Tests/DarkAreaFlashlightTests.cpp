@@ -1,6 +1,9 @@
 #if WITH_DEV_AUTOMATION_TESTS
 
 #include "Misc/AutomationTest.h"
+#if WITH_EDITOR
+#include "StaticMeshCompiler.h"
+#endif
 #include "Flashlight/DarkAreaLightState.h"
 #include "Flashlight/DarkAreaFlashlightComponent.h"
 #include "Flashlight/DarkAreaFlashlightSubsystem.h"
@@ -74,6 +77,11 @@ bool FDarkAreaGeometryTest::RunTest(const FString& Parameters)
 
     UWorld::InitializationValues IVS;
     IVS.AllowAudioPlayback(false).CreatePhysicsScene(true).CreateNavigation(false).CreateAISystem(false).ShouldSimulatePhysics(false);
+#if WITH_EDITOR
+    // In a synchronous test no editor frame finishes the pickup mesh's async
+    // build. Its collision must be ready before spawning the test instances.
+    FStaticMeshCompilingManager::Get().FinishAllCompilation();
+#endif
     UWorld* World = UWorld::CreateWorld(EWorldType::Game, false, NAME_None, nullptr, true, ERHIFeatureLevel::Num, &IVS);
     if (!TestNotNull(TEXT("Disposable physics world created"), World))
     {
@@ -166,6 +174,7 @@ bool FDarkAreaGeometryTest::RunTest(const FString& Parameters)
     Move(FVector(200, 0, 0));
     TestFalse(TEXT("Entering B before pickup cannot light up"), LightsBefore[0]->IsVisible());
     Controller->SetFlashlightAllowed(true);
+    Controller->ToggleFlashlight();
     TestFalse(TEXT("Extra permission cannot bypass pickup ownership"), LightsBefore[0]->IsVisible());
     Move(FVector::ZeroVector);
     TestEqual(TEXT("In A: one Box"), Controller->ActiveBoxCount, 1);
@@ -181,7 +190,9 @@ bool FDarkAreaGeometryTest::RunTest(const FString& Parameters)
     Advance(0.11f);
     TestFalse(TEXT("Flashlight pickup destroyed after 0.2 seconds"), IsValid(Pickup));
     TestTrue(TEXT("Pickup completion unlocks flashlight"), Controller->HasCollectedFlashlight());
-    TestTrue(TEXT("In A: actual existing spotlight is visible"), LightsBefore[0]->IsVisible());
+    TestFalse(TEXT("Collecting in a dark area leaves the switch off"), LightsBefore[0]->IsVisible());
+    Controller->ToggleFlashlight();
+    TestTrue(TEXT("Manual switch lights the existing spotlight"), LightsBefore[0]->IsVisible());
     Move(FVector(100, 0, 0));
     TestEqual(TEXT("Touching seam: capsule overlaps both Boxes"), Controller->ActiveBoxCount, 2);
     TestTrue(TEXT("Seam light on"), LightsBefore[0]->IsVisible());
@@ -190,18 +201,18 @@ bool FDarkAreaGeometryTest::RunTest(const FString& Parameters)
     TestTrue(TEXT("Leave A: light stays on"), LightsBefore[0]->IsVisible());
     Move(FVector(500, 0, 0));
     TestEqual(TEXT("Outside: zero Boxes"), Controller->ActiveBoxCount, 0);
-    TestTrue(TEXT("Exit starts pending off"), Controller->bPendingTurnOff);
+    TestFalse(TEXT("Exit does not override switch"), Controller->bPendingTurnOff);
     Advance(0.10f);
-    TestTrue(TEXT("Actual component holds light during grace"), LightsBefore[0]->IsVisible());
+    TestTrue(TEXT("Light stays on outside"), LightsBefore[0]->IsVisible());
     Move(FVector(200, 0, 0));
     Advance(0.10f);
-    TestTrue(TEXT("Reentry cancels old expiry"), LightsBefore[0]->IsVisible());
+    TestTrue(TEXT("Reentry preserves switch"), LightsBefore[0]->IsVisible());
     TestFalse(TEXT("No pending off after reentry"), Controller->bPendingTurnOff);
     Move(FVector(500, 0, 0));
     Advance(0.10f);
-    TestTrue(TEXT("Second exit gets new grace period"), LightsBefore[0]->IsVisible());
+    TestTrue(TEXT("Second exit leaves switch on"), LightsBefore[0]->IsVisible());
     Advance(0.06f);
-    TestFalse(TEXT("Outside for 0.16s switches actual light off"), LightsBefore[0]->IsVisible());
+    TestTrue(TEXT("Outside past old timeout remains lit"), LightsBefore[0]->IsVisible());
 
     Move(FVector(200, 0, 0));
     Controller->SetFlashlightAllowed(false);
@@ -222,7 +233,9 @@ bool FDarkAreaGeometryTest::RunTest(const FString& Parameters)
     AreaB->Destroy();
     Controller->RefreshFlashlight();
     Advance(0.16f);
-    TestFalse(TEXT("Destroy last area triggers delayed off"), LightsBefore[0]->IsVisible());
+    TestTrue(TEXT("Destroy last area does not override manual control"), LightsBefore[0]->IsVisible());
+    Controller->ToggleFlashlight();
+    TestFalse(TEXT("Manual switch turns light off"), LightsBefore[0]->IsVisible());
 
     TInlineComponentArray<USpotLightComponent*> LightsAfter(Player);
     TestEqual(TEXT("No extra spotlight created"), LightsAfter.Num(), LightsBefore.Num());

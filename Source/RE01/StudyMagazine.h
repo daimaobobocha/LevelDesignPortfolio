@@ -5,6 +5,8 @@
 #include "StudyMagazine.generated.h"
 
 class SWidget;
+class SImage;
+class STextBlock;
 class UTexture2D;
 class UBoxComponent;
 class UTextRenderComponent;
@@ -39,8 +41,15 @@ private:
     TObjectPtr<UTextRenderComponent> ReadPrompt;
     UPROPERTY(Transient)
     TObjectPtr<UInputComponent> ReaderInput;
+    UPROPERTY()
+    TObjectPtr<UTexture2D> ExamplePage;
     TSharedPtr<SWidget> Overlay;
     TSharedPtr<FSlateBrush> PageBrush;
+    TSharedPtr<SImage> PageImage;
+    TSharedPtr<STextBlock> PageHint;
+    void PreviousPage();
+    void NextPage();
+    void ShowSpread(UTexture2D* Texture, const TCHAR* Hint);
     bool CanRead(APlayerController* PC) const;
     void SetFocus(bool bShow);
     void Read();

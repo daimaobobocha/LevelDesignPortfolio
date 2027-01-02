@@ -85,10 +85,12 @@ int32 UMapBlueprintAuthoringCommandlet::Main(const FString& Params)
     if (Params.Contains(TEXT("ThreatWarning"))) { extern int32 GenerateThreatWarning(bool); return GenerateThreatWarning(Params.Contains(TEXT("ManagerOnly"))); }
     if (Params.Contains(TEXT("DeathShortcut"))) { extern int32 GenerateDeathShortcut(); return GenerateDeathShortcut(); }
     if (Params.Contains(TEXT("NamedKeyPrompts"))) { extern int32 GenerateKeyNames(); return GenerateKeyNames(); }
+    if (Params.Contains(TEXT("GuardMapDoors"))) { extern int32 GuardMapDoors(); return GuardMapDoors(); }
     if (Params.Contains(TEXT("MapKnowledge"))) { extern int32 GenerateMapKnowledge(); return GenerateMapKnowledge(); }
     if (Params.Contains(TEXT("DoorHandleReveal"))) { extern int32 GenerateDoorHandleReveal(); return GenerateDoorHandleReveal(); }
     if (Params.Contains(TEXT("InteractionKey"))) { extern int32 GenerateInteractionKey(); return GenerateInteractionKey(); }
     if (Params.Contains(TEXT("FusePower"))) { extern int32 GenerateFusePower(); return GenerateFusePower(); }
+    if (Params.Contains(TEXT("PasswordWidgets"))) { extern int32 UpdatePasswordWidgets(); return UpdatePasswordWidgets(); }
     if (Params.Contains(TEXT("StudyLogin"))) { extern int32 GenerateStudyLogin(); return GenerateStudyLogin(); }
     if (Params.Contains(TEXT("StudyPower"))) { extern int32 GenerateStudyPower(); return GenerateStudyPower(); }
     if (Params.Contains(TEXT("ToolboxInteraction"))) { extern int32 GenerateToolboxInteraction(); return GenerateToolboxInteraction(); }

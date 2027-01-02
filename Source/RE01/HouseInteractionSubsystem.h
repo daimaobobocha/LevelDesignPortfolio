@@ -69,6 +69,14 @@ private:
     double SavedHintEnd=0.;
     void UpdateTypewriter(APlayerController* PC);
     TWeakObjectPtr<AActor> DrivewayGate;
+    TWeakObjectPtr<UTextRenderComponent> GatePrompt;
+    TArray<TWeakObjectPtr<UTextRenderComponent>> DoorLabels;
+    TSharedPtr<SWidget> ControlHint;
+    double WalkingTime=0.;
+    double SprintPromptUntil=0.;
+    double FlashlightPromptUntil=0.;
+    bool bHadFlashlight=false;
+    void UpdateControlHints(APawn* Player,float DeltaTime);
     TSharedPtr<SWidget> GateHint;
     bool bGateTried=false;
     double GateLockedUntil=0;

@@ -17,6 +17,7 @@ struct FStudyScreenState
 private:
     void Apply(UUserWidget& Screen) const;
     FString Move;
+    FString EnterAttempt;
     bool bAuthenticated = false;
     TMap<FName, ESlateVisibility> Visibility;
     TMap<FName, FText> Text;

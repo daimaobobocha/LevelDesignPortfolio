@@ -284,7 +284,7 @@ static void StudyLoginLayout(UWidgetBlueprint* W)
     Style.Hovered=FSlateColorBrush(FLinearColor(.5,.74,1));
     Row->SetStyle(Style);
     Label(TEXT("Sender"),TEXT("Kiwi University"),42,12,190,18,Ink,TEXT("Bold"));
-    Label(TEXT("Subject"),TEXT("Happy Birthday!"),250,12,320,18,Ink,TEXT("Bold"));
+    Label(TEXT("Subject"),TEXT("Happy Birthday!"),250,6,320,25,Ink,TEXT("Bold"));
     Rect(TEXT("RowEdge"),0,55,583,2,Rule);
     C=Layer(TEXT("UnreadMark"),12,20,15,15,true);
     Rect(TEXT("UnreadDot"),0,0,15,15,Blue);
@@ -298,9 +298,9 @@ static void StudyLoginLayout(UWidgetBlueprint* W)
     Label(TEXT("BirthdayDate"),TEXT(""),419,9,149,18,Navy,TEXT("Bold"))->SetJustification(ETextJustify::Right);
     Label(TEXT("BirthdayDateFormat"),TEXT("mm/dd/yy"),419,43,149,16,Muted)->SetJustification(ETextJustify::Right);
     Rect(TEXT("LetterRule"),0,92,583,2,Rule);
-    Label(TEXT("Greeting"),TEXT("Happy 18th Birthday!"),24,107,540,24,Ink,TEXT("Bold"));
-    Label(TEXT("BirthdayWish"),TEXT("We hope you get a break from classes"),24,161,540,18,Ink);
-    Label(TEXT("WishEnd"),TEXT("to celebrate with friends today."),24,195,540,18,Ink);
+    Label(TEXT("Greeting"),TEXT("Happy 18th Birthday!"),24,100,540,30,Ink,TEXT("Bold"));
+    Label(TEXT("BirthdayWish"),TEXT("You're 18 today! We hope you get to"),24,161,540,18,Ink);
+    Label(TEXT("WishEnd"),TEXT("celebrate with friends after class."),24,195,540,18,Ink);
     Label(TEXT("Signature"),TEXT("Kiwi University Student Services"),24,248,540,17,Navy,TEXT("Bold"));
     Rect(TEXT("NoticeRule"),24,294,535,2,Paper);
     Label(TEXT("AutoNotice"),TEXT("Automated message. Please do not reply."),24,305,540,15,Muted);
@@ -485,7 +485,7 @@ static UWidgetBlueprint* StudyLoginWidget()
         }
         Link(Tail,Pin(Result,TEXT("execute")));
     }
-    if(!Compile(W))return nullptr;
+    if(!BindEnterFeedback(W,true))return nullptr;
     W->GeneratedClass->GetDefaultObject<UUserWidget>()->SetIsFocusable(true);
     return W;
 }

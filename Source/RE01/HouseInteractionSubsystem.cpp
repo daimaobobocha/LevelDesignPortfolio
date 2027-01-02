@@ -183,7 +183,23 @@ void UHouseInteractionSubsystem::OnWorldBeginPlay(UWorld& World)
         if(auto* MeshActor=Cast<AStaticMeshActor>(*It))
         {
             const UStaticMesh* Mesh=MeshActor->GetStaticMeshComponent()->GetStaticMesh();
-            if(Mesh && Mesh->GetFName()==TEXT("SM_Gate_Steel"))DrivewayGate=MeshActor;
+            if(Mesh && Mesh->GetFName()==TEXT("SM_Gate_Steel"))
+            {
+                DrivewayGate=MeshActor;
+                auto* Text=NewObject<UTextRenderComponent>(MeshActor,TEXT("GatePrompt"));
+                Text->SetupAttachment(MeshActor->GetRootComponent());
+                Text->SetRelativeLocation(FVector(0,-10,129));
+                Text->SetRelativeRotation(FRotator(0,-90,0));
+                Text->SetText(FText::FromString(TEXT("Press E")));
+                Text->SetWorldSize(7.f);
+                Text->SetHorizontalAlignment(EHTA_Center);
+                Text->SetVerticalAlignment(EVRTA_TextCenter);
+                Text->SetTextMaterial(LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/UI/Prompt/M_DoorPromptText.M_DoorPromptText")));
+                Text->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+                Text->SetVisibility(false);
+                Text->RegisterComponent();
+                GatePrompt=Text;
+            }
             if(MeshActor->ActorHasTag(TEXT("SaveTypewriter")))
             {
                 Typewriter=MeshActor;
@@ -224,7 +240,13 @@ void UHouseInteractionSubsystem::OnWorldBeginPlay(UWorld& World)
         }
         TInlineComponentArray<UTextRenderComponent*> Labels(*It);
         for(auto* Label:Labels)
+        {
             if(AimPrompts.Contains(Label->GetFName()))Prompts.Add(Label);
+            // Preserve disabled faces (one-use entrance) and the clue-only wall panel.
+            if(!Label->bHiddenInGame && !It->GetActorLocation().Equals(FVector(520,-292,200),1.)
+                && (Label->GetFName()==TEXT("DoorPromptText") || Label->GetFName()==TEXT("DoorPromptTextBack")))
+                DoorLabels.Add(Label);
+        }
     }
     Checkpoint=Start;
     if(auto* Viewport=UGameViewportSubsystem::Get(&World))
@@ -330,10 +352,38 @@ void UHouseInteractionSubsystem::UpdateTypewriter(APlayerController* PC)
     }
 }
 
+void UHouseInteractionSubsystem::UpdateControlHints(APawn* Player,float DeltaTime)
+{
+    const double Now=GetWorld()->GetTimeSeconds();
+    if(Player)
+    {
+        // Count actual locomotion only. Idling at spawn and pushing a wall do not count.
+        if(WalkingTime<2. && Player->GetVelocity().SizeSquared2D()>100. && !Player->GetLastMovementInputVector().IsNearlyZero())
+        {
+            WalkingTime+=DeltaTime;
+            if(WalkingTime>=2.)SprintPromptUntil=Now+3.;
+        }
+        const auto* Light=Player->FindComponentByClass<UDarkAreaFlashlightComponent>();
+        if(Light && Light->HasCollectedFlashlight() && !bHadFlashlight)
+        {
+            bHadFlashlight=true;
+            SprintPromptUntil=0.;
+            FlashlightPromptUntil=Now+4.;
+            SetViewportHint(ControlHint,false,nullptr);
+        }
+        if(Light && Light->bIsFlashlightOn)FlashlightPromptUntil=0.;
+    }
+    const bool bFlashlight=Now<FlashlightPromptUntil;
+    SetViewportHint(ControlHint,Player && !GateHint && !MapHint && !CrouchHint && !SavedHint &&
+        (bFlashlight || Now<SprintPromptUntil),bFlashlight ? TEXT("Press Q to turn on the flashlight") : TEXT("Hold Shift to sprint"));
+}
+
 void UHouseInteractionSubsystem::UpdateGateHint(APlayerController* PC)
 {
+    auto* Text=GatePrompt.Get();
     if(!PC || !DrivewayGate.IsValid())
     {
+        if(Text)Text->SetVisibility(false);
         SetViewportHint(GateHint,false,nullptr);
         SetViewportHint(MapHint,false,nullptr);
         return;
@@ -344,12 +394,13 @@ void UHouseInteractionSubsystem::UpdateGateHint(APlayerController* PC)
         // Local X spans both leaves. Keep the trigger off the adjoining fence.
         const FVector Local=DrivewayGate->GetActorTransform().InverseTransformPositionNoScale(
             PC->GetPawn()->GetActorLocation());
-        const bool bNear=FMath::Abs(Local.X)<200 && FMath::Abs(Local.Y)<180 && Local.Z>0 && Local.Z<200;
+        const bool bNear=Local.Y<0 && Local.SizeSquared2D()<=FMath::Square(125.) && Local.Z>0 && Local.Z<200;
+        if(Text)Text->SetVisibility(bNear);
         if(!bNear || !PC->WasInputKeyJustPressed(EKeys::E))
         {
-            SetViewportHint(GateHint,bNear,TEXT("Press E"));
             return;
         }
+        if(Text)Text->SetVisibility(false);
         bGateTried=true;
         GateLockedUntil=Now+2.;
         MapHintUntil=GateLockedUntil+4.;
@@ -691,6 +742,15 @@ void UHouseInteractionSubsystem::Tick(float DeltaTime)
     UpdateTypewriter(bPlaying ? PC : nullptr);
     if(!bGateTried || GateHint || MapHint || MapHintUntil>GetWorld()->GetTimeSeconds())
         UpdateGateHint(bPlaying ? PC : nullptr);
+    UpdateControlHints(bPlaying ? Player : nullptr,DeltaTime);
+    // Only restrict presentation. Keep the door Blueprints' overlap events for AI and locking.
+    for(const auto& Weak:DoorLabels)
+    {
+        auto* Text=Weak.Get();
+        if(!Text || !Text->GetVisibleFlag())continue;
+        const bool bFar=!bPlaying || FVector::DistSquared2D(Player->GetActorLocation(),Text->GetComponentLocation())>FMath::Square(112.);
+        if(Text->bHiddenInGame!=bFar)Text->SetHiddenInGame(bFar);
+    }
     if(bPlaying)UpdateSpawnBarrier(*Player);
     if(Player && !PC->IsPaused() && (!bPowerWalkTriggered || PowerWalker.IsValid() || WalkOpenedDoors.Num()))
         UpdatePowerWalk(*Player,*PC,DeltaTime);
@@ -720,6 +780,7 @@ void UHouseInteractionSubsystem::Tick(float DeltaTime)
 
 void UHouseInteractionSubsystem::Deinitialize()
 {
+    SetViewportHint(ControlHint,false,nullptr);
     SetViewportHint(GateHint,false,nullptr);
     SetViewportHint(MapHint,false,nullptr);
     if(auto* Viewport=UGameViewportSubsystem::Get())
